@@ -145,7 +145,7 @@ def pandoc_source(arch_png: str) -> str:
     tex = inline_inputs(tex)
     # the placeholder-box macro is not needed: every figure exists as PNG
     tex = re.sub(r"\\newcommand\{\\figfile\}.*?\n(?:\s+\{.*\n)", "", tex)
-    tex = re.sub(r"\\figfile(\[[^\]]*\])?\{([^}]+)\.pdf\}",
+    tex = re.sub(r"\\figfile(\[[^\]]*\])?\{([^}]+)\.(?:pdf|png)\}",
                  lambda m: rf"\includegraphics{m.group(1) or ''}{{figures/{m.group(2)}.png}}", tex)
     tex = tex.replace(r"\input{figures/architecture.tex}", rf"\includegraphics[width=\linewidth]{{{arch_png}}}")
     tex = tex.replace(r"\providecommand", r"\newcommand")

@@ -162,19 +162,19 @@ decomposed the shadow image with a physical affine model and a matte; DHAN
 \citep{fu2021autoexposure} fused over-exposed estimates; CANet \citep{chen2021canet}
 transferred context from non-shadow regions; and transformer and diffusion models
 \citep{guo2023shadowformer,guo2023shadowdiffusion} reached the current state of the art.
-These models range from 2 to more than 300\,M parameters and are evaluated at
-$256\times256$. Efficiency has received less attention: EMDN \citep{zhu2022emdn},
-LG-ShadowNet \citep{liu2021lgshadownet} and LAB-Net \citep{yang2022labnet} reduce the
-parameter count, but still process every pixel of the image with tens of GFLOPs at
-$256\times256$. Our relighting maps follow the physical affine model of
+The methods compared in Table~\ref{tab:sota} range from under 1 to almost 190\,M
+parameters and are usually evaluated at $256\times256$. Efficiency has received less
+attention: EMDN \citep{zhu2022emdn}, LG-ShadowNet \citep{liu2021lgshadownet} and LAB-Net
+\citep{yang2022labnet} reduce the parameter count, but still process every pixel of the
+image with the whole network; EMDN and LAB-Net, for example, need 56 and 60 GFLOPs at
+$256\times256$ \citep{yang2022labnet}. Our relighting maps follow the physical affine model of
 \citet{le2019sid}; unlike their two-network design, we predict the parameters with one
 small network and decouple its resolution from the output resolution.
 
 \paragraph{Background removal.}
 Background removal is usually cast as salient object detection (SOD) or as image
 matting. SOD networks such as BASNet \citep{qin2019basnet} and U$^2$-Net
-\citep{qin2020u2net}---the network behind several popular background-removal
-tools---are trained on DUTS \citep{wang2017duts}; matting networks such as Deep Image
+\citep{qin2020u2net} are trained on DUTS \citep{wang2017duts}; matting networks such as Deep Image
 Matting \citep{xu2017deepmatting} and MODNet \citep{ke2022modnet} predict soft alpha
 mattes, often for portraits only. Our thesis system generated the ``foreground on
 black'' image pixel by pixel with pix2pix; here the generator predicts an alpha matte,
@@ -496,7 +496,14 @@ and saturation adjustments and download. The server runs the network once per im
 background changes and adjustments are applied in the browser, so they are
 instantaneous and cost no server time. Uploaded images are discarded after processing.
 Photographs of up to 16 megapixels are processed at full resolution; larger ones are
-first downscaled to 16 megapixels.
+first downscaled to 16 megapixels. Figure~\ref{fig:webapp} shows the interface.
+
+\begin{figure}[t]
+\centering
+\figfile[width=0.9\linewidth]{webapp.png}
+\caption{The web application after shadow removal, with the before/after comparison slider.}
+\label{fig:webapp}
+\end{figure}
 
 % =====================================================================
 \section{Conclusion}\label{sec:conclusion}

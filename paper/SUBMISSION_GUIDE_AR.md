@@ -105,8 +105,12 @@
 ### لإعادة توليد الجداول والأشكال وبناء البحث
 ```bash
 python scripts/make_paper_assets.py
-cd paper && pdflatex manuscript && bibtex manuscript && pdflatex manuscript && pdflatex manuscript
+(cd paper && pdflatex manuscript && bibtex manuscript && pdflatex manuscript && pdflatex manuscript)
+python scripts/make_docx.py
 ```
+الأمر الأخير يبني نسخة Word ‏(`manuscript.docx`) من ملف LaTeX، فلا تعدّل نسخة Word يدوياً ثم تعيد توليدها، لأن تعديلاتك ستُستبدل.
 
 ### لتحسين النتائج أكثر
-النماذج في البحث دُرّبت بضع ساعات على معالج CPU فقط. الدفتر `notebooks/train_colab.ipynb` يدرّب النماذج نفسها على GPU مجاني في Google Colab لمدة أطول. إذا تحسنت النتائج، شغّل التقييم ثم `make_paper_assets.py` وستتحدث أرقام البحث تلقائياً.
+دُرّب كل نموذج في البحث نحو ساعتين فقط على خيطين (Threads) من معالج CPU، دون GPU. الدفتر `notebooks/train_colab.ipynb` يدرّب النماذج نفسها على GPU مجاني في Google Colab لمدة أطول. إذا تحسنت النتائج، شغّل التقييم ثم `make_paper_assets.py` وستتحدث أرقام البحث تلقائياً.
+
+> **انتبه:** إذا غيّرت طريقة التدريب أو مدته فعدّل وصفها في البحث أيضاً (فقرة التدريب وفقرة Thesis baseline)، وأعد تدريب نموذج pix2pix بالميزانية الجديدة نفسها، وإلا صارت المقارنة بين النموذجين غير عادلة.

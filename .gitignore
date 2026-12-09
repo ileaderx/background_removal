@@ -9,3 +9,5 @@ paper/*.bbl
 paper/*.blg
 paper/*.out
 paper/*.synctex.gz
+# per-image outputs of the evaluation (large; regenerate with scripts/experiments.sh eval)
+results/samples/

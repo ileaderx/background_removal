@@ -2,8 +2,10 @@
 \centering
 \caption{Thesis baseline versus the proposed model on the ISTD test set (540 images, $256\times256$
 protocol). S, NS and All are Lab errors in the shadow region, the non-shadow region and the whole image
-(lower is better); PSNR and SSIM are computed on RGB images. Both models were trained on the same CPU
-with 2 threads; iterations are given as iterations $\times$ batch size.}
+(lower is better); PSNR and SSIM are computed on RGB images. Iterations are given as iterations
+$\times$ batch size. Both models have the same training budget on the same CPU with 2 threads: the
+baseline's iterations take as long as the proposed model's --~minutes
+(Section~\ref{sec:protocols}).}
 \label{tab:main}
 \small
 \setlength{\tabcolsep}{3pt}
@@ -13,8 +15,7 @@ Model & Params (M) & GMACs & Iterations & Train (min) & S$\downarrow$ & NS$\down
 \midrule
 Input image & -- & -- & -- & -- & 32.75 & 6.84 & 10.93 & 20.56 & 0.904 \\
 \midrule
-pix2pix \citep{alborom2024thesis}, equal time & 54.42 & 6.05 & --$\times$1 & -- & -- & -- & -- & -- & -- \\
-pix2pix \citep{alborom2024thesis}, longest & 54.42 & 6.05 & --$\times$1 & -- & -- & -- & -- & -- & -- \\
+pix2pix \citep{alborom2024thesis} & 54.42 & 6.05 & --$\times$1 & -- & -- & -- & -- & -- & -- \\
 Proposed & 2.89 & 0.59 & --$\times$8 & -- & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular}

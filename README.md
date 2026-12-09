@@ -29,13 +29,12 @@ full protocol and the comparison with published methods.
 
 <!-- results:start -->
 **Shadow removal**, ISTD test set (540 images, 256×256 protocol). S, NS, All: Lab error in the shadow,
-non-shadow and whole image (lower is better). Training on CPU with 2 threads.
+non-shadow and whole image (lower is better). Both models trained on the same CPU (2 threads) for the same time.
 
 | Model | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |
 |---|---|---|---|---|---|---|
 | Input image (no processing) |  | 32.75 | 6.84 | 10.93 | 20.56 | 0.904 |
-| pix2pix (thesis), equal training time |  | -- | -- | -- | -- | -- |
-| pix2pix (thesis), longest run |  | -- | -- | -- | -- | -- |
+| pix2pix (thesis), same training time |  | -- | -- | -- | -- | -- |
 | **DeShade** |  | -- | -- | -- | -- | -- |
 
 **Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps
