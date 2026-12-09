@@ -11,7 +11,10 @@ Examples (CPU):
     python scripts/train.py --task shadow --model pix2pix --minutes 120 --out runs/shadow_pix2pix
 
 On a GPU add ``--device cuda`` and use ``--iters`` instead of ``--minutes``.
-Training resumes automatically from ``<out>/ckpt.pt`` if it exists.
+Training resumes automatically from ``<out>/ckpt.pt`` if it exists. ``--stop-at N`` ends
+a run after N iterations while keeping the learning-rate schedule of ``--iters``; on a run
+whose checkpoint is already at N it only writes ``final.pt``. ``--pause-at N`` saves a
+checkpoint after N iterations and exits, so that a long run can be split into parts.
 """
 
 from __future__ import annotations
@@ -49,7 +52,12 @@ def parse():
     ap.add_argument("--size", choices=["large", "small"], default="large")
     ap.add_argument("--out", required=True)
     ap.add_argument("--iters", type=int, default=0, help="total iterations (0 = use --minutes)")
-    ap.add_argument("--minutes", type=float, default=0.0, help="wall-clock training budget")
+    ap.add_argument("--minutes", type=float, default=0.0,
+                    help="wall-clock training budget: training stops once it is used up")
+    ap.add_argument("--stop-at", type=int, default=0,
+                    help="stop after this many iterations, keeping the learning-rate schedule of --iters")
+    ap.add_argument("--pause-at", type=int, default=0,
+                    help="save a checkpoint after this many iterations and exit without final.pt (resume later)")
     ap.add_argument("--bs", type=int, default=8)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--lr-enc-mult", type=float, default=0.5)
@@ -81,6 +89,8 @@ def half_size(n: int) -> int:
 
 def main():
     args = parse()
+    if not (args.iters or args.minutes):
+        sys.exit("give --iters or --minutes")
     os.makedirs(args.out, exist_ok=True)
     torch.manual_seed(args.seed)
     if args.threads:
@@ -163,8 +173,19 @@ def main():
     while True:
         if total and it >= total:
             break
-        if not total and it >= 60:
-            # estimate the number of iterations that fit into the time budget
+        if args.stop_at and it >= args.stop_at:
+            break
+        if args.pause_at and it >= args.pause_at:
+            save_checkpoint(ckpt_path, G=G.state_dict(), D=D.state_dict(), optG=optG.state_dict(),
+                            optD=optD.state_dict(), G_ema=ema.model.state_dict() if ema else None,
+                            it=it, total=total, elapsed=timer.elapsed(), args=vars(args))
+            say(f"paused at iteration {it} after {timer.elapsed()/60:.1f} min; run again to resume")
+            return
+        if budget_s and timer.elapsed() >= budget_s:
+            break
+        if not total and it >= 60 and not baseline:
+            # estimate the number of iterations that fit into the time budget (for the learning-rate
+            # schedule; the constant-rate baseline simply trains until the budget is used up)
             per_it = timer.elapsed() / it
             total = max(it + 1, int(budget_s / per_it))
             say(f"time budget {args.minutes:.0f} min -> {total} iterations ({per_it:.2f} s/it)")

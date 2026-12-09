@@ -327,12 +327,15 @@ We use Adam \citep{kingma2015adam} ($\beta_1=0.5$, $\beta_2=0.999$), a learning 
 $2\times10^{-4}$ (half for the pre-trained encoder) with 200 warm-up iterations and
 cosine decay, batches of 8, and an exponential moving average of the generator weights
 \citep{yazici2019ema} (decay 0.999) that is used for evaluation. Training runs in
-bfloat16 mixed precision on the CPU.
+bfloat16 mixed precision on the CPU. Each model was given a budget of about two hours of
+training on two CPU threads: the shadow model ran \LiteIters{} of the \LiteScheduledIters{}
+iterations of its cosine schedule (\LiteTrainMinutes{}~min) and the matte model
+\MatteIters{} of \MatteScheduledIters{} (\MatteTrainMinutes{}~min).
 
 % =====================================================================
 \section{Experiments}\label{sec:experiments}
 
-\subsection{Datasets and protocols}
+\subsection{Datasets and protocols}\label{sec:protocols}
 
 \paragraph{ISTD.} The ISTD dataset \citep{wang2018stcgan} contains 1,870 triplets
 (shadow image, shadow mask, shadow-free image) of $640\times480$ pixels from 135
@@ -345,12 +348,13 @@ convention and average over all pixels of the test set. PSNR
 and SSIM \citep{wang2004ssim} are computed in RGB. The \emph{protocol} setting resizes
 images to $256\times256$ (bicubic; masks bilinear and thresholded); the
 \emph{full-resolution} setting evaluates at $640\times480$. Our evaluation code
-reproduces the scores of the unprocessed input reported in the literature: S/NS/All
-$=$ \IdS/\IdNS/\IdAll{} versus 32.10/7.09/10.88 and PSNR \IdPSNR{} versus 20.56 at
+closely reproduces the scores of the unprocessed input reported in the literature
+\citep{guo2023shadowformer}: All \IdAll{} versus 10.88 and PSNR \IdPSNR{} versus 20.56 at
 $256\times256$, and All \IdFullAll{} versus 11.35 and PSNR \IdFullPSNR{} versus 20.33
-at full resolution \citep{guo2023shadowformer}. SSIM implementations differ between
-papers (ours gives \IdSSIM{} for the input, against 0.893 reported), so SSIM values are
-compared only within our own experiments.
+at full resolution. The split between S and NS (\IdS/\IdNS{} versus 32.10/7.09) also
+depends on how the masks are resized and thresholded, which is rarely specified. SSIM
+implementations differ between papers (ours gives \IdSSIM{} for the input, against 0.893
+reported), so SSIM values are compared only within our own experiments.
 
 \paragraph{DUTS.} For background removal we train on DUTS-TR (10,553 images) and test
 on DUTS-TE (5,019 images) \citep{wang2017duts}, the standard SOD benchmark, using the
@@ -366,9 +370,13 @@ with four stride-2 and two stride-1 $4\times4$ convolutions ($142\times142$ rece
 field); batch normalisation in training mode and dropout active at inference, as in the
 Keras model; Adam with a learning rate of $10^{-4}$ and default momentum; batch size 1;
 and loss weights 1 (adversarial, binary cross-entropy) and 98 ($L_1$), as in the
-thesis. Both models are trained on the same CPU with the same
-number of threads. We save pix2pix snapshots every 3,000 iterations to compare at equal
-training time and to follow its convergence.
+thesis. The baseline is trained on the same CPU with the same number of threads and with the
+same budget as the proposed shadow model. Because the speed of a cloud machine varies over time
+(by more than a third between our sessions), we set this budget in iterations: run side by side
+with two threads each, one pix2pix iteration (batch 1) took 2.6--2.7 times less time than one
+iteration of the proposed model (batch 8), so the \LiteTrainMinutes{}~minutes of the proposed
+model correspond to $\LiteIters\times2.66\approx\BaselineIters$ pix2pix iterations, which we
+use. Snapshots every 2,000 iterations trace its convergence.
 
 \paragraph{Hardware.} All experiments ran on a cloud virtual machine with four vCPUs
 (\CPUName) and 16\,GB of memory; no GPU was used at any stage. Two training runs shared
@@ -377,7 +385,7 @@ machine.
 
 \subsection{Comparison with the thesis baseline}
 
-Table~\ref{tab:main} compares the two models at equal and at longer training time.
+Table~\ref{tab:main} compares the two models trained with the same budget.
 \MainResultSentence
 
 \input{generated/table_main}
@@ -386,7 +394,8 @@ Table~\ref{tab:main} compares the two models at equal and at longer training tim
 \centering
 \figfile[width=0.72\linewidth]{convergence.pdf}
 \caption{Whole-image error on the ISTD test set (protocol setting) against CPU training
-time. Dashed: the unprocessed input.}
+time with two threads. The iterations of pix2pix are converted to minutes with the measured
+relative speed of the two models (Section~\ref{sec:protocols}). Dashed: the unprocessed input.}
 \label{fig:convergence}
 \end{figure}
 
@@ -407,7 +416,7 @@ slightly between papers, so differences of a few tenths should not be over-inter
 $256\times256$ setting. Grey: published methods (errors and parameters from
 \citet{guo2023shadowformer}, LAB-Net from \citet{yang2022labnet}; GFLOPs as reported by
 \citet{yang2022labnet}, available for six methods). Coloured: the models trained in this
-work on a CPU (GFLOPs $=2\times$ MACs).}
+work on a CPU (GFLOPs are twice the counted multiply--accumulates).}
 \label{fig:efficiency}
 \end{figure}
 
@@ -485,7 +494,9 @@ The browser interface (English and Arabic, right-to-left aware) provides drag-an
 upload, a before/after comparison slider, background replacement, brightness, contrast
 and saturation adjustments and download. The server runs the network once per image;
 background changes and adjustments are applied in the browser, so they are
-instantaneous and cost no server time. Uploaded images are discarded after processing. Large photographs are processed at full resolution up to 16 megapixels.
+instantaneous and cost no server time. Uploaded images are discarded after processing.
+Photographs of up to 16 megapixels are processed at full resolution; larger ones are
+first downscaled to 16 megapixels.
 
 % =====================================================================
 \section{Conclusion}\label{sec:conclusion}

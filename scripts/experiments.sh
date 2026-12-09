@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
-# All experiments reported in the paper, on a 4-core CPU (no GPU).
+# All experiments reported in the paper, on a 4-core CPU (no GPU), as two lanes of 2 threads.
 #
-#   bash scripts/experiments.sh main        # proposed models          (2 x 2 threads, ~3 h)
-#   bash scripts/experiments.sh lane1       # thesis pix2pix baseline, then 2 ablations (2 threads)
-#   bash scripts/experiments.sh lane2       # remaining shadow ablations              (2 threads)
-#   bash scripts/experiments.sh eval        # every evaluation -> results/*.json
-#   bash scripts/experiments.sh all         # main, then lane1 and lane2 in two parallel lanes
+#   bash scripts/experiments.sh main         # proposed shadow and matte models, in parallel
+#   bash scripts/experiments.sh baseline     # thesis pix2pix baseline (14,000 iterations)
+#   bash scripts/experiments.sh abl <name>   # one ablation: full rgb no_modeB no_adv no_pretrained small no_attention
+#   bash scripts/experiments.sh ablations    # all seven ablations, one after the other
+#   bash scripts/experiments.sh eval         # every evaluation -> results/*.json
+#   bash scripts/experiments.sh all          # everything, in two parallel lanes
 #
-# Every training command resumes from <out>/ckpt.pt and is skipped once
-# <out>/final.pt exists, so a lane can simply be started again after an
-# interruption.
+# Training budget. Each proposed model was given about two hours of training on two threads:
+# the shadow model stopped after 5,250 of the 6,500 iterations of its cosine schedule
+# (117.5 min) and the matte model after 7,250 of 12,000 (119.0 min); --stop-at reproduces
+# these runs. Wall-clock time does not transfer between machines (on the same cloud VM type it
+# varied by a third between sessions), so the baseline gets an iteration budget instead: run
+# side by side with 2 threads each, one pix2pix iteration (batch 1) took 2.6-2.7 times less
+# time than one iteration of the proposed model (batch 8), so 117.5 min of the proposed model
+# correspond to 5,250 x 2.66 = about 14,000 pix2pix iterations.
+#
+# Every training command resumes from <out>/ckpt.pt and is skipped once <out>/final.pt exists.
+# BASELINE_PAUSE=7000 stops the baseline after 7,000 iterations; running "baseline" again
+# (without it) completes the run.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PY:-python}
@@ -21,9 +31,25 @@ train() {  # train <out> <args...>
   $PY scripts/train.py --out "$out" "$@" >> "$out.stdout" 2>&1
 }
 
+SHADOW_MAIN="--task shadow --model lite --size large --iters 6500 --stop-at 5250 --snapshot-every 1000 --threads 2"
+MATTE_MAIN="--task matte --model lite --size large --iters 12000 --stop-at 7250 --threads 2"
+# thesis baseline (pix2pix, Keras-faithful: batch 1, Adam 1e-4, lambda 98); snapshots give its convergence
+BASELINE="--task shadow --model pix2pix --iters 14000 --snapshot-every 2000 --threads 2"
+# ablations: every variant with the same short schedule
 ABL="--task shadow --model lite --iters 2000 --threads 2"
-SHADOW_MAIN="--task shadow --model lite --size large --iters 6500 --snapshot-every 1000 --threads 2"
-MATTE_MAIN="--task matte --model lite --size large --iters 12000 --threads 2"
+
+abl() {  # abl <name>
+  case "$1" in
+    full)          train runs/abl_full $ABL ;;
+    rgb)           train runs/abl_rgb $ABL --output rgb ;;
+    no_modeB)      train runs/abl_no_modeB $ABL --modeB-prob 0 ;;
+    no_adv)        train runs/abl_no_adv $ABL --no-adv ;;
+    no_pretrained) train runs/abl_no_pretrained $ABL --no-pretrained ;;
+    small)         train runs/abl_small $ABL --size small ;;
+    no_attention)  train runs/abl_no_attention $ABL --no-attention ;;
+    *) echo "unknown ablation: $1"; exit 1 ;;
+  esac
+}
 
 case "${1:-}" in
   main)
@@ -31,25 +57,21 @@ case "${1:-}" in
     train runs/matte_lite_L $MATTE_MAIN &
     wait
     ;;
+  baseline)
+    train runs/shadow_pix2pix $BASELINE ${BASELINE_PAUSE:+--pause-at $BASELINE_PAUSE}
+    ;;
+  abl)
+    abl "${2:-}"
+    ;;
+  ablations)
+    for a in full rgb no_modeB no_adv no_pretrained small no_attention; do abl "$a"; done
+    ;;
   all)
-    # two lanes of 2 threads each on a 4-core CPU; safe to restart at any time
-    ( train runs/shadow_lite_L $SHADOW_MAIN; bash "$0" lane1 ) &
-    ( train runs/matte_lite_L $MATTE_MAIN; bash "$0" lane2 ) &
+    ( train runs/shadow_lite_L $SHADOW_MAIN; train runs/shadow_pix2pix $BASELINE
+      for a in no_pretrained small no_attention; do abl "$a"; done ) &
+    ( train runs/matte_lite_L $MATTE_MAIN
+      for a in full rgb no_modeB no_adv; do abl "$a"; done ) &
     wait
-    ;;
-  lane1)
-    # thesis baseline (pix2pix, Keras-faithful: bs 1, Adam 1e-4, lambda 98); snapshots give the
-    # accuracy at equal training time with the proposed model
-    train runs/shadow_pix2pix --task shadow --model pix2pix --iters 24000 --snapshot-every 3000 --threads 2
-    train runs/abl_no_pretrained $ABL --no-pretrained
-    train runs/abl_small $ABL --size small
-    ;;
-  lane2)
-    train runs/abl_full $ABL
-    train runs/abl_rgb $ABL --output rgb
-    train runs/abl_no_adv $ABL --no-adv
-    train runs/abl_no_modeB $ABL --modeB-prob 0
-    train runs/abl_no_attention $ABL --no-attention
     ;;
   eval)
     mkdir -p results
@@ -75,5 +97,5 @@ case "${1:-}" in
         --upsample guided,bilinear --threads "$T"
     ;;
   *)
-    echo "usage: $0 main|lane1|lane2|all|eval"; exit 1 ;;
+    echo "usage: $0 main|baseline|abl <name>|ablations|all|eval"; exit 1 ;;
 esac

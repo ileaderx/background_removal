@@ -23,9 +23,9 @@ are applied to the original pixels. The network cost is therefore the same for a
 ## Results
 
 All numbers are measured with the code in this repository (`scripts/experiments.sh`) on standard
-benchmarks: ISTD for shadow removal and DUTS-TE for background removal. Both models were trained for
-a few hours on a CPU. The paper (`paper/manuscript.pdf`) gives the full protocol and the comparison
-with published methods.
+benchmarks: ISTD for shadow removal and DUTS-TE for background removal. Each model was trained for
+two hours on two threads of a 4-core CPU, without a GPU. The paper (`paper/manuscript.pdf`) gives the
+full protocol and the comparison with published methods.
 
 <!-- results:start -->
 **Shadow removal**, ISTD test set (540 images, 256×256 protocol). S, NS, All: Lab error in the shadow,
@@ -104,7 +104,8 @@ pip install -r requirements.txt
 # 1. data: ISTD (authors' release) and DUTS (Hugging Face mirror nobg/DUTS), decoded once
 python scripts/prepare_data.py --istd /path/to/ISTD_Dataset --duts /path/to/duts
 
-# 2. training on a 4-core CPU: proposed models, thesis baseline and ablations (restartable)
+# 2. training on a 4-core CPU: proposed models, thesis baseline and ablations (restartable;
+#    the single steps are listed at the top of the script)
 bash scripts/experiments.sh all
 
 # 3. evaluation -> results/*.json
@@ -117,9 +118,10 @@ python scripts/evaluate_onnx.py --task shadow --onnx weights/shadow_lite_L.onnx 
 python scripts/evaluate_onnx.py --task matte --onnx weights/matte_lite_L.onnx --out results/onnx_matte_fp32.json
 python scripts/benchmark.py --out results/benchmark.json
 
-# 5. numbers, tables and figures of the paper, then the PDF
+# 5. numbers, tables and figures of the paper, then the PDF and the Word version
 python scripts/make_paper_assets.py
-cd paper && pdflatex manuscript && bibtex manuscript && pdflatex manuscript && pdflatex manuscript
+(cd paper && pdflatex manuscript && bibtex manuscript && pdflatex manuscript && pdflatex manuscript)
+python scripts/make_docx.py
 ```
 
 Data are read from `$DESHADE_DATA` (default `/home/user/data`). Training on a GPU is the same command
@@ -139,7 +141,7 @@ Tests: `pytest -q`.
 | `webapp/` | FastAPI service and the browser interface |
 | `weights/` | trained ONNX models (FP32 and INT8) |
 | `results/` | every evaluation result, as JSON |
-| `paper/` | manuscript (LaTeX/PDF), figures, cover letter and an Arabic submission guide |
+| `paper/` | manuscript (LaTeX, PDF and Word), figures, cover letter and an Arabic submission guide |
 | `legacy/` | the original Keras notebook and scripts |
 
 ## Licences and data

@@ -64,6 +64,20 @@ PUBLISHED_DUTS = [
     ("U$^2$-Net$^\\dagger$ (small)", "qin2020u2net", 4.7, 0.852, 0.054, 0.763, 0.847),
 ]
 
+# The baseline's budget is set in iterations: side by side on the CPU (2 threads each) one pix2pix
+# iteration took about 1/2.66 of the time of one iteration of the proposed model, so the proposed
+# model's training time corresponds to BASELINE_ITERS pix2pix iterations (scripts/experiments.sh).
+BASELINE_ITERS = 14000
+
+
+def baseline_minutes(iters):
+    """Training time of the baseline at `iters` iterations, expressed on the proposed model's clock."""
+    lite_min = get(load("shadow_lite_L.json"), "meta", "train_minutes")
+    if iters is None or lite_min is None:
+        return None
+    return iters / BASELINE_ITERS * lite_min
+
+
 ABLATIONS = [  # run name, description
     ("abl_full", "Full model"),
     ("abl_no_pretrained", "w/o ImageNet pre-training"),
@@ -159,28 +173,18 @@ def macs_at(h, w, base_gmacs):
 
 
 def curve(run):
-    """(train_minutes, iters, protocol All PP) for every evaluated snapshot of a run."""
-    pts = []
-    for p in sorted(glob.glob(os.path.join(RES, f"curve_{run}_snapshot_*.json"))):
+    """(train_minutes, iters, protocol All, S, NS) for every evaluated snapshot of a run and its
+    final model, ordered by training time."""
+    pts = {}
+    files = sorted(glob.glob(os.path.join(RES, f"curve_{run}_snapshot_*.json"))) + [os.path.join(RES, f"{run}.json")]
+    for p in files:
+        if not os.path.exists(p):
+            continue
         d = json.load(open(p))
         m, r = d.get("meta") or {}, get(d, "results", "protocol")
         if r and m.get("train_minutes") is not None:
-            pts.append((m["train_minutes"], m["iters"], r["RMSE_All_PP"], r["RMSE_S_PP"], r["RMSE_NS_PP"]))
-    return sorted(pts)
-
-
-def equal_time_snapshot(target_minutes):
-    """pix2pix snapshot whose CPU training time is closest to target_minutes (ties: the longer one)."""
-    best = None
-    for p in sorted(glob.glob(os.path.join(RES, "curve_shadow_pix2pix_snapshot_*.json"))):
-        d = json.load(open(p))
-        m = d.get("meta") or {}
-        if m.get("train_minutes") is None:
-            continue
-        key = (abs(m["train_minutes"] - target_minutes), -m["train_minutes"])
-        if best is None or key < best[0]:
-            best = (key, d)
-    return None if best is None else best[1]
+            pts[m["iters"]] = (m["train_minutes"], m["iters"], r["RMSE_All_PP"], r["RMSE_S_PP"], r["RMSE_NS_PP"])
+    return sorted(pts.values())
 
 
 # ----------------------------------------------------------------------------- numbers
@@ -194,7 +198,7 @@ def numbers(cx):
     onnx_m = load("onnx_matte_fp32.json")
 
     lite_min = get(lite, "meta", "train_minutes")
-    eq = equal_time_snapshot(lite_min) if lite_min else None
+    eq = p2p  # the baseline is trained for the same wall-clock time as the proposed model
     m = {}
     m["LiteParams"] = f(cx["lite"]["params_M"], 2)
     m["LiteGMACs"] = f(cx["lite"]["GMACs_256"], 2)
@@ -211,18 +215,27 @@ def numbers(cx):
     m["LiteIters"] = fint(get(lite, "meta", "iters"))
     m["MatteTrainHours"] = f(get(matte, "meta", "train_minutes") / 60, 1) if get(matte, "meta", "train_minutes") else "--"
     m["MatteIters"] = fint(get(matte, "meta", "iters"))
+    m["MatteTrainMinutes"] = fint(get(matte, "meta", "train_minutes"))
     s, ns, al, ps, ss = shadow_row(lite)
     m.update(LiteS=f(s), LiteNS=f(ns), LiteAll=f(al), LitePSNR=f(ps), LiteSSIM=f(ss, 3))
     s, ns, al, ps, ss = shadow_row(lite, "decoupled")
     m.update(LiteFullS=f(s), LiteFullNS=f(ns), LiteFullAll=f(al), LiteFullPSNR=f(ps), LiteFullSSIM=f(ss, 3))
     s, ns, al, ps, ss = shadow_row(eq)
-    m.update(PixEqS=f(s), PixEqNS=f(ns), PixEqAll=f(al), PixEqPSNR=f(ps))
-    m["PixEqMinutes"] = fint(get(eq, "meta", "train_minutes"))
+    m.update(PixEqS=f(s), PixEqNS=f(ns), PixEqAll=f(al), PixEqPSNR=f(ps), PixEqSSIM=f(ss, 3))
+    m["PixEqMinutes"] = fint(baseline_minutes(get(eq, "meta", "iters")))
     m["PixEqIters"] = fint(get(eq, "meta", "iters"))
-    s, ns, al, ps, ss = shadow_row(p2p)
-    m.update(PixLongS=f(s), PixLongNS=f(ns), PixLongAll=f(al), PixLongPSNR=f(ps))
-    m["PixLongMinutes"] = fint(get(p2p, "meta", "train_minutes"))
-    m["PixLongIters"] = fint(get(p2p, "meta", "iters"))
+    m["PixWallMinutes"] = fint(get(eq, "meta", "train_minutes"))  # wall clock in the (slower) session it ran in
+    m["BaselineIters"] = fint(BASELINE_ITERS)
+    ls, _, lal, _, _ = shadow_row(lite)
+    m["SGainPct"] = fint(100 * (s - ls) / s) if s and ls else "--"
+    m["AllGainPct"] = fint(100 * (al - lal) / al) if al and lal else "--"
+    # earliest evaluated state of the proposed model that is already better than the baseline
+    beat = [pt for pt in curve("shadow_lite_L") if al is not None and pt[2] < al]
+    m["LiteBeatMinutes"] = fint(beat[0][0]) if beat else "--"
+    m["LiteBeatIters"] = fint(beat[0][1]) if beat else "--"
+    m["LiteBeatAll"] = f(beat[0][2]) if beat else "--"
+    m["LiteScheduledIters"] = fint(get(lite, "train_args", "iters"))
+    m["MatteScheduledIters"] = fint(get(matte, "train_args", "iters"))
     s, ns, al, ps, ss = shadow_row(ident)
     m.update(IdS=f(s), IdNS=f(ns), IdAll=f(al), IdPSNR=f(ps), IdSSIM=f(ss, 3))
     s, ns, al, ps, ss = shadow_row(ident, "decoupled")
@@ -262,8 +275,7 @@ def table_main(cx, eq):
     ident, lite, p2p = load("shadow_identity.json"), load("shadow_lite_L.json"), load("shadow_pix2pix.json")
     rows = [
         ("Input image", None, None, None, None, shadow_row(ident)),
-        ("pix2pix \\citep{alborom2024thesis}, equal time", cx["p2p"], get(eq, "meta"), 1, True, shadow_row(eq)),
-        ("pix2pix \\citep{alborom2024thesis}, longest", cx["p2p"], get(p2p, "meta"), 1, True, shadow_row(p2p)),
+        ("pix2pix \\citep{alborom2024thesis}", cx["p2p"], get(p2p, "meta"), 1, True, shadow_row(p2p)),
         ("Proposed", cx["lite"], get(lite, "meta"), 8, False, shadow_row(lite)),
     ]
     metric_cols = list(zip(*[r[5] for r in rows[1:]]))  # best among models, not the input
@@ -272,7 +284,7 @@ def table_main(cx, eq):
         cells = [f(v, 3 if j == 4 else 2) for v in vals]
         best.append(bold_best(cells, list(vals), lower=j < 3))
     out = []
-    for i, (name, c, meta, bs, _, met) in enumerate(rows):
+    for i, (name, c, meta, bs, is_p2p, met) in enumerate(rows):
         if i == 0:
             mets = [f(v, 3 if j == 4 else 2) for j, v in enumerate(met)]
             out.append(f"{name} & -- & -- & -- & -- & " + " & ".join(mets) + " \\\\")
@@ -280,15 +292,18 @@ def table_main(cx, eq):
             continue
         it = get(meta, "iters")
         mets = [best[j][i - 1] for j in range(5)]
+        minutes = baseline_minutes(it) if is_p2p else get(meta, "train_minutes")
         out.append(f"{name} & {f(c['params_M'])} & {f(c['GMACs_256'])} & "
-                   f"{fint(it)}$\\times${bs} & {fint(get(meta, 'train_minutes'))} & " + " & ".join(mets) + " \\\\")
+                   f"{fint(it)}$\\times${bs} & {fint(minutes)} & " + " & ".join(mets) + " \\\\")
     body = "\n".join(out)
     write("table_main.tex", rf"""\begin{{table}}[t]
 \centering
 \caption{{Thesis baseline versus the proposed model on the ISTD test set (540 images, $256\times256$
 protocol). S, NS and All are Lab errors in the shadow region, the non-shadow region and the whole image
-(lower is better); PSNR and SSIM are computed on RGB images. Both models were trained on the same CPU
-with 2 threads; iterations are given as iterations $\times$ batch size.}}
+(lower is better); PSNR and SSIM are computed on RGB images. Iterations are given as iterations
+$\times$ batch size. Both models have the same training budget on the same CPU with 2 threads: the
+baseline's iterations take as long as the proposed model's {fint(get(lite, "meta", "train_minutes"))}~minutes
+(Section~\ref{{sec:protocols}}).}}
 \label{{tab:main}}
 \small
 \setlength{{\tabcolsep}}{{3pt}}
@@ -337,7 +352,7 @@ Published errors, PSNR and parameter counts are taken from \citet{{guo2023shadow
 except LAB-Net, from \citet{{yang2022labnet}}; GFLOPs are those reported by \citet{{yang2022labnet}}. For our
 two rows GFLOPs are $2\times$ the counted multiply--accumulates. SSIM is omitted because its
 implementations differ between papers. All published methods were trained on GPUs; our models were
-trained for a few hours on a CPU.}}
+trained for two hours on two CPU threads.}}
 \label{{tab:sota}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}
@@ -569,8 +584,9 @@ def fig_convergence():
     ax.grid(True, color=GRID, linewidth=0.6)
     ax.set_axisbelow(True)
     ends = []
+    p2p = [(baseline_minutes(p[1]),) + tuple(p[1:]) for p in p2p]
     for pts, color, marker, label in ((p2p, ORANGE, "s", "pix2pix (thesis)"), (lite, BLUE, "o", "Proposed")):
-        if not pts:
+        if not pts or pts[0][0] is None:
             continue
         x = [p[0] for p in pts]
         y = [p[2] for p in pts]
@@ -781,13 +797,12 @@ def readme_results(cx, eq):
 
     lines = [
         "**Shadow removal**, ISTD test set (540 images, 256×256 protocol). S, NS, All: Lab error in the shadow,",
-        "non-shadow and whole image (lower is better). Training on CPU with 2 threads.",
+        "non-shadow and whole image (lower is better). Both models trained on the same CPU (2 threads) for the same time.",
         "",
         "| Model | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |",
         "|---|---|---|---|---|---|---|",
         srow("Input image (no processing)", ident),
-        srow("pix2pix (thesis), equal training time", eq, meta=get(eq, "meta")),
-        srow("pix2pix (thesis), longest run", p2p, meta=get(p2p, "meta")),
+        srow("pix2pix (thesis), same training time", p2p, meta=get(p2p, "meta")),
         srow("**DeShade**", lite, meta=get(lite, "meta")),
         "",
         "**Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps",
