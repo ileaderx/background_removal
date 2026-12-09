@@ -269,7 +269,7 @@ def numbers(cx):
     m["IntMatteMAE"] = f(get(onnx_m8, "results", "guided", "MAE"), 3)
     # computation relative to published methods (GFLOPs = 2 x MACs)
     lite_gflops = 2 * cx["lite"]["GMACs_256"]
-    m["LiteGFLOPs"] = f(lite_gflops, 1)
+    m["LiteGFLOPs"] = f(lite_gflops, 2)
     m["StcganParamRatio"] = f(31.8 / cx["lite"]["params_M"], 0)
     m["StcganFlopRatio"] = f(PUBLISHED_GFLOPS["ST-CGAN"] / lite_gflops, 0)
     m["LabnetFlopRatio"] = f(PUBLISHED_GFLOPS["LAB-Net"] / lite_gflops, 0)
