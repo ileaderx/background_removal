@@ -28,3 +28,11 @@ def load_generator(path: str):
     G.load_state_dict(sd)
     G.eval()
     return G, a
+
+
+def checkpoint_meta(path: str) -> dict:
+    """Training iterations and CPU training time (minutes) stored with a checkpoint."""
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    if "train_minutes" in ck:
+        return {"iters": ck.get("iters"), "train_minutes": ck["train_minutes"]}
+    return {"iters": ck.get("it"), "train_minutes": ck["elapsed"] / 60 if "elapsed" in ck else None}

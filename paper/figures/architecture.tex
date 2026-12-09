@@ -1,0 +1,50 @@
+% Pipeline diagram (TikZ). Included by manuscript.tex with \input; needs the
+% TikZ libraries positioning, arrows.meta, fit, calc and backgrounds.
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  >={Stealth[length=2.2mm]},
+  data/.style={draw=black!55, fill=white, rounded corners=1pt, align=center,
+               minimum height=1.05cm, inner sep=3pt},
+  op/.style={draw=#1!70!black, fill=#1!14, rounded corners=3pt, align=center,
+             minimum height=1.05cm, inner sep=4pt, thick},
+  arr/.style={->, thick, draw=black!75},
+  lab/.style={font=\sffamily\scriptsize, text=black!75, align=center},
+  band/.style={font=\sffamily\scriptsize\bfseries, text=black!60, anchor=north west},
+]
+% ---------------------------------------------------------------- nodes
+\node[data, minimum width=2.1cm] (I) at (0,-1.45) {Photograph $I$\\$H\times W$};
+\node[op=blue, minimum width=2.3cm] (down) at (2.95,0) {Resize to $h\times w$\\(long side 256)};
+\node[op=orange, minimum width=2.4cm] (enc) at (5.85,0) {Encoder\\MobileNetV3-L\\(ImageNet)};
+\node[op=orange, minimum width=2.9cm] (dec) at (9.3,0) {Decoder\\5$\times$ (DSConv + ECA)\\+ full-res.\ stem};
+\node[data, minimum width=2.5cm] (P) at (12.7,0) {Maps $P_{\downarrow}$\\shadow: $g,\,o,\,m$\\matte: $\alpha$};
+\node[op=green, minimum width=2.3cm] (gf) at (5.85,-2.9) {Fast guided\\filter ($r{=}2$)};
+\node[data, minimum width=1.6cm] (Phr) at (8.3,-2.9) {Maps $P$\\$H\times W$};
+\node[op=green, minimum width=2.9cm] (apply) at (10.95,-2.9) {Apply $\mathcal{A}$:\\relight / composite};
+\node[data, minimum width=1.8cm] (Y) at (13.75,-2.9) {Result $\hat{Y}$\\$H\times W$};
+\node[op=red, minimum width=2.4cm] (D) at (16.5,0) {PatchGAN $D$\\(spectral norm)};
+\node[lab, above=0.08cm of D] {training only};
+\node[draw=orange!60!black, dashed, rounded corners=4pt, inner sep=5pt, fit=(enc)(dec)] (G) {};
+\node[lab, anchor=north] at (G.south) {generator $G$: \LiteParams\,M parameters, \LiteGMACs~GMACs at $256^2$};
+% ---------------------------------------------------------------- background bands
+\begin{scope}[on background layer]
+  \fill[blue!4, rounded corners=6pt] (1.55,-1.3) rectangle (14.2,1.6);
+  \fill[green!5, rounded corners=6pt] (4.35,-4.5) rectangle (14.95,-2.15);
+\end{scope}
+\node[band] at (1.62,1.55) {low resolution ($\approx$256\,px): fixed cost};
+\node[band, anchor=south east] at (14.88,-4.45) {full resolution ($H\times W$): tens of operations per pixel};
+% ---------------------------------------------------------------- wiring
+\draw[arr] (I.east) -- ++(0.32,0) |- (down.west);
+\draw[arr] (down) -- (enc);
+\draw[arr] (enc) -- (dec);
+\draw[arr, draw=orange!60!black, dashed] (enc.north) to[bend left=30] node[lab, above] {skip connections} (dec.north);
+\draw[arr] (dec) -- (P);
+\draw[arr] (P.south) |- node[lab, pos=0.72, above] {coefficients fitted on $(Y_{\downarrow}, P_{\downarrow})$} ($(gf.north)+(0,0.42)$) -- (gf.north);
+\draw[arr] (I.east) -- ++(0.32,0) |- node[lab, pos=0.78, above] {full-res.\ guide $Y$} (gf.west);
+\draw[arr] (gf) -- (Phr);
+\draw[arr] (Phr) -- (apply);
+\draw[arr] (apply) -- (Y);
+\draw[arr] (I.south) |- node[lab, pos=0.62, above] {original pixels $I$} ($(apply.south)+(0,-0.42)$) -- (apply.south);
+\draw[arr, dashed, draw=red!60!black] (Y.east) -| node[lab, pos=0.75, right] {$(I,\hat{Y})$} (D.south);
+\end{tikzpicture}%
+}

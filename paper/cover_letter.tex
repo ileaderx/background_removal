@@ -1,0 +1,52 @@
+\documentclass[11pt,a4paper]{letter}
+% Cover letter. Fill in the journal and the editor, then compile with pdflatex.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\input{generated/numbers}
+
+\newcommand{\Journal}{[Journal name]}
+\newcommand{\Editor}{[Editor-in-Chief name]}
+
+\signature{Ward Al Borom\\College of Computer Science and Technology\\Zhejiang Normal University, Jinhua 321004, China\\{[e-mail address]}}
+\address{}
+\date{\today}
+
+\begin{document}
+\begin{letter}{\Editor\\Editor-in-Chief, \textit{\Journal}}
+\opening{Dear Editor,}
+
+We submit the manuscript \emph{``Lightweight GAN-Based Shadow and Background Removal at Any
+Resolution on Commodity CPUs''} by Ward Al Borom and Xin Chen for consideration as an original
+research article in \textit{\Journal}.
+
+Generative adversarial networks are widely used for shadow and background removal, but they are too
+heavy for CPU-only servers and laptops and they return low-resolution images. Our manuscript shows
+that the computation can be reduced by an order of magnitude without losing accuracy. The generator
+predicts compact relighting maps or an alpha matte, and a guided filter transfers them to the full
+resolution of the photograph. As a result:
+\begin{itemize}
+\item the generator has \LiteParams\,M parameters and needs \LiteGMACs~GMACs, \ParamRatio{} times fewer
+parameters and \MacRatio{} times fewer operations than the pix2pix generator it replaces;
+\item trained under the same CPU budget as pix2pix, it reduces the ISTD shadow-region error from
+\PixEqS{} to \LiteS{} and the whole-image error from \PixEqAll{} to \LiteAll{};
+\item it reaches a maximum F-measure of \MatteMaxF{} on DUTS-TE;
+\item a full-resolution $640\times480$ result takes \EteVGA~ms and a 12-megapixel result \EteTwelve~ms
+on a single CPU core.
+\end{itemize}
+All experiments use public benchmarks and standard protocols. The code, trained models, evaluation
+scripts and a web application are publicly available, so every number in the manuscript can be
+reproduced.
+
+The manuscript extends the first author's master's thesis (Zhejiang Normal University, 2024), which
+is cited in the article. The model, the training method, the experiments and the text are new. The
+work has not been published elsewhere and is not under consideration by another journal. Both authors
+have approved the submission and declare no conflict of interest.
+
+Thank you for considering our manuscript.
+
+\closing{Sincerely,}
+\end{letter}
+\end{document}

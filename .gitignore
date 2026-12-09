@@ -2,3 +2,10 @@ runs/
 __pycache__/
 *.pyc
 .pytest_cache/
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.synctex.gz

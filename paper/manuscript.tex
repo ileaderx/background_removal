@@ -1,0 +1,499 @@
+\documentclass[11pt,a4paper]{article}
+% Generic single-column manuscript for first submission. It ports directly to
+% Springer (sn-jnl), Elsevier (elsarticle) or IEEE templates: only the title
+% block and the bibliography style need to change.
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+\usepackage{setspace}
+\usepackage{lineno}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\setstretch{1.25}
+\linenumbers
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+\input{generated/numbers}
+% A figure that has not been generated yet is shown as a placeholder box.
+\newcommand{\figfile}[2][]{\IfFileExists{figures/#2}{\includegraphics[#1]{#2}}%
+  {\fbox{\parbox[c][3cm][c]{0.8\linewidth}{\centering\small [figure \detokenize{#2} not generated yet]}}}}
+
+\providecommand{\MainResultSentence}{[result text pending]}
+\providecommand{\SotaSentence}{[result text pending]}
+\providecommand{\FullresSentence}{[result text pending]}
+\providecommand{\MatteSentence}{[result text pending]}
+\providecommand{\AblationSentence}{[result text pending]}
+\providecommand{\SpeedSentence}{[result text pending]}
+\providecommand{\QualSentence}{[result text pending]}
+\newcommand{\etal}{\textit{et al.}}
+\newcommand{\ie}{i.e.,~}
+\newcommand{\eg}{e.g.,~}
+
+\title{\textbf{Lightweight GAN-Based Shadow and Background Removal\\at Any Resolution on Commodity CPUs}}
+
+\author{
+Ward Al Borom$^{1,*}$ \quad Xin Chen$^{1}$\\[4pt]
+\small $^{1}$College of Computer Science and Technology, Zhejiang Normal University, Jinhua 321004, China\\
+\small $^{*}$Corresponding author: \texttt{[e-mail address]}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+\noindent
+Shadow removal and background removal are among the most requested photo-editing
+operations, yet the generative adversarial networks (GANs) commonly used for them
+are too heavy to run on the CPUs of ordinary servers and laptops and only produce
+low-resolution outputs. We revisit a pix2pix-based shadow and background removal
+system and redesign it for the best accuracy at the lowest processing cost. The
+proposed generator combines an ImageNet-pretrained MobileNetV3 encoder with a
+depthwise-separable decoder and, instead of synthesising every output pixel,
+predicts compact maps that are applied to the input image: a per-pixel affine
+relighting model for shadow removal and an alpha matte for background removal.
+Because these maps are smooth, the network runs at a fixed resolution of about
+256 pixels and the maps are transferred to the full resolution of the photograph
+with the fast guided filter, so that the network cost is the same for a thumbnail
+and for a 12-megapixel image. A two-mode training scheme makes the maps robust to
+this resolution decoupling. With \LiteParams{}M parameters and \LiteGMACs{}~GMACs,
+the generator is \ParamRatio{} times smaller and \MacRatio{} times cheaper than the
+pix2pix generator it replaces. Trained for \LiteTrainHours{}~hours on a 4-core CPU,
+it reduces the shadow-region error on ISTD from \PixEqS{} (pix2pix trained with
+the same budget) to \LiteS{} and the whole-image error from \PixEqAll{} to
+\LiteAll{}, and reaches a maximum F-measure of \MatteMaxF{} on DUTS-TE. A
+full-resolution 640$\times$480 result takes \EteVGA{}~ms and a 12-megapixel result
+\EteTwelve{}~ms on one CPU core with ONNX Runtime. The models are deployed in an
+open-source web application.
+\end{abstract}
+
+\noindent\textbf{Keywords:} shadow removal; background removal; generative adversarial networks;
+lightweight neural networks; guided filter; real-time image processing; web application
+
+% =====================================================================
+\section{Introduction}\label{sec:intro}
+
+Cast shadows hide texture, shift colours and confuse downstream vision tasks such
+as segmentation, tracking and recognition \citep{finlayson2006removal,guo2013paired}.
+Removing the background of a photograph---keeping the subject and discarding the
+rest---is an equally common need of designers, sellers and video editors. Both are
+image-to-image problems, and conditional GANs \citep{goodfellow2014gan,isola2017pix2pix}
+are a natural tool for them: a generator translates the input image into the edited
+image while a discriminator pushes the result towards the distribution of real
+photographs.
+
+This article extends our earlier work \citep{alborom2024thesis}, in which two pix2pix
+models \citep{isola2017pix2pix}---one for shadow removal, trained on ISTD
+\citep{wang2018stcgan}, and one for background removal---were served by a Flask
+server to a mobile application. That system worked, but it exposed three problems that
+are typical of GAN-based photo editors. First, cost: the pix2pix U-Net generator has
+54.4\,M parameters and needs 6.05~GMACs for a single $256\times256$ image, which makes
+CPU-only deployment slow and training without a GPU impractical. Second, resolution:
+the network produces a $256\times256$ image, so the output for a real photograph is an
+upsampled, blurry version of the input with every texture re-synthesised by the
+network. Third, evaluation: results were judged visually or with an online absolute-error
+tool, which does not allow comparison with the literature.
+
+In this work we redesign the system around a single question: \emph{how can the
+best result be obtained with the least processing effort?} Our answer rests on the
+observation that neither task requires the network to paint pixels. A shadow-free
+image differs from the shadowed one by a smooth, spatially varying change of
+illumination; a background-free image differs from the original only by an opacity
+map. We therefore let a small generator predict these maps at low resolution and apply
+them to the full-resolution input, which preserves all original detail at no cost. The
+contributions are:
+
+\begin{enumerate}
+\item A lightweight conditional GAN generator (MobileNetV3 encoder, depthwise-separable
+decoder with efficient channel attention) that predicts \emph{affine relighting maps}
+for shadow removal and an \emph{alpha matte} for background removal. It has
+\LiteParams{}\,M parameters and \LiteGMACs{}~GMACs at $256\times256$, \ParamRatio{}$\times$
+fewer parameters and \MacRatio{}$\times$ fewer operations than the pix2pix generator.
+\item \emph{Resolution-decoupled} inference with the fast guided filter
+\citep{he2015fast}, and a two-mode training scheme that back-propagates through a
+differentiable guided filter so that the predicted maps survive upsampling. The network
+cost becomes independent of the photograph size.
+\item A reproducible evaluation under the standard protocols of ISTD
+\citep{wang2018stcgan} and DUTS \citep{wang2017duts}, including the thesis pix2pix
+baseline re-trained under the same CPU budget, an ablation study, and deployment
+benchmarks with ONNX Runtime \citep{onnxruntime} in FP32 and INT8.
+\item An open-source web application and REST API that run the models on any CPU
+without a deep-learning framework.
+\end{enumerate}
+
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} describes the
+method, Section~\ref{sec:experiments} reports the experiments, Section~\ref{sec:app}
+presents the application, and Section~\ref{sec:conclusion} concludes.
+
+% =====================================================================
+\section{Related work}\label{sec:related}
+
+\paragraph{Shadow removal.}
+Early methods relit shadow regions using physical illumination models, intrinsic
+images or region matching \citep{finlayson2006removal,guo2013paired,zhang2015shadowremover}.
+Deep networks learned the mapping from paired data: DeshadowNet \citep{qu2017deshadownet}
+introduced multi-context embedding and the SRD dataset; ST-CGAN \citep{wang2018stcgan}
+stacked two conditional GANs for joint detection and removal and released ISTD;
+DSC \citep{hu2020dsc} used direction-aware spatial context; Mask-ShadowGAN
+\citep{hu2019maskshadowgan} learned from unpaired data; SP+M-Net \citep{le2019sid}
+decomposed the shadow image with a physical affine model and a matte; DHAN
+\citep{cun2020dhan} aggregated hierarchical features to avoid ghosting; Fu \etal\
+\citep{fu2021autoexposure} fused over-exposed estimates; CANet \citep{chen2021canet}
+transferred context from non-shadow regions; and transformer and diffusion models
+\citep{guo2023shadowformer,guo2023shadowdiffusion} reached the current state of the art.
+These models range from 2 to more than 300\,M parameters and are evaluated at
+$256\times256$. Efficiency has received less attention: EMDN \citep{zhu2022emdn},
+LG-ShadowNet \citep{liu2021lgshadownet} and LAB-Net \citep{yang2022labnet} reduce the
+parameter count, but still process every pixel of the image with tens of GFLOPs at
+$256\times256$. Our relighting maps follow the physical affine model of
+\citet{le2019sid}; unlike their two-network design, we predict the parameters with one
+small network and decouple its resolution from the output resolution.
+
+\paragraph{Background removal.}
+Background removal is usually cast as salient object detection (SOD) or as image
+matting. SOD networks such as BASNet \citep{qin2019basnet} and U$^2$-Net
+\citep{qin2020u2net}---the network behind several popular background-removal
+tools---are trained on DUTS \citep{wang2017duts}; matting networks such as Deep Image
+Matting \citep{xu2017deepmatting} and MODNet \citep{ke2022modnet} predict soft alpha
+mattes, often for portraits only. Our thesis system generated the ``foreground on
+black'' image pixel by pixel with pix2pix; here the generator predicts an alpha matte,
+which is both cheaper and composable with any new background \citep{porter1984compositing}.
+
+\paragraph{Efficient image-to-image networks.}
+Depthwise-separable convolutions \citep{chollet2017xception,howard2017mobilenets} and
+architecture search \citep{howard2019mobilenetv3} produced accurate mobile backbones;
+ECA \citep{wang2020eca} adds channel attention for a handful of parameters. For
+image enhancement, HDRNet \citep{gharbi2017hdrnet} predicts local affine colour
+transforms at low resolution and applies them at full resolution, and the deep guided
+filter \citep{wu2018dgf} upsamples low-resolution network outputs with a trainable
+guided filter \citep{he2013guided,he2015fast}. We bring these ideas to shadow and
+background removal with an adversarially trained generator and a guided filter that is
+used both during training and at inference.
+
+% =====================================================================
+\section{Method}\label{sec:method}
+
+\subsection{Overview}
+
+Let $I\in[0,1]^{3\times H\times W}$ be an input photograph. Instead of generating the
+edited image $\hat{Y}$ directly, the generator $G$ receives a down-scaled copy
+$I_{\downarrow}$ of size $h\times w$ (long side 256, both sides multiples of 32) and
+predicts a small set of maps $P_{\downarrow}=G(I_{\downarrow})$. The maps are
+transferred to $H\times W$ with the fast guided filter and applied to the
+full-resolution input by a fixed, differentiable operator $\mathcal{A}$:
+\begin{equation}
+\hat{Y} = \mathcal{A}\big(I,\ \mathrm{GF}(P_{\downarrow};\, Y_{\downarrow}, Y)\big),
+\end{equation}
+where $Y_{\downarrow}$ and $Y$ are the luminance channels of $I_{\downarrow}$ and $I$.
+Figure~\ref{fig:arch} summarises the architecture.
+
+\begin{figure}[t]
+\centering
+\input{figures/architecture.tex}
+\caption{Proposed pipeline. The generator (MobileNetV3 encoder, depthwise-separable
+decoder with ECA attention) runs on a $\approx256$-pixel copy of the photograph and
+predicts compact maps: affine relighting parameters and a shadow mask for shadow
+removal, or an alpha matte for background removal. The fast guided filter transfers
+the maps to the full resolution, where they are applied to the original pixels. A
+spectrally normalised PatchGAN discriminator is used during training only.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Generator}
+
+\paragraph{Encoder.} We use the convolutional part of MobileNetV3-Large
+\citep{howard2019mobilenetv3} pre-trained on ImageNet \citep{deng2009imagenet},
+truncated after the last stride-32 block (160 channels). Features are tapped at strides
+2, 4, 8, 16 and 32 (16, 24, 40, 112 and 160 channels). ImageNet normalisation is part
+of the network, so the model takes plain RGB values in $[0,1]$.
+
+\paragraph{Decoder.} Five decoder blocks restore the resolution. Each block upsamples
+its input bilinearly to the size of the corresponding skip feature, concatenates them,
+and applies two depthwise-separable convolutions (a $3\times3$ depthwise convolution
+followed by a $1\times1$ pointwise convolution, each with batch normalisation and ReLU)
+and an ECA channel-attention module \citep{wang2020eca}. The block widths are 96, 64,
+48, 32 and 24 channels. The last block uses as skip a 16-channel full-resolution stem
+($3\times3$ convolution of the input), which gives the decoder access to fine detail.
+ReLU rather than hard-swish is used in the decoder so that it quantises well to INT8.
+
+\paragraph{Heads.} A $1\times1$ convolution produces the task maps. It is
+zero-initialised, so the shadow model starts as the identity mapping and training
+begins from the input image rather than from noise.
+
+\subsection{Map-based outputs}
+
+\paragraph{Shadow removal by affine relighting.}
+Under a Lambertian model, a shadow attenuates the direct illumination, and the
+shadow-free intensity is well approximated by a per-channel affine function of the
+shadowed one \citep{le2019sid}. The shadow head predicts, for every pixel, a
+log-gain $g\in\mathbb{R}^3$, an offset $o\in\mathbb{R}^3$ and a shadow-mask logit $m$:
+\begin{equation}
+\hat{Y} = \mathcal{A}_{\mathrm{shadow}}(I, g, o)
+        = \operatorname{clip}_{[0,1]}\!\big(I\odot \exp(\operatorname{clip}_{[-3,3]}(g)) + o\big).
+\label{eq:relight}
+\end{equation}
+The exponential keeps the gain positive and makes the identity ($g=o=0$) the natural
+starting point. Texture is never synthesised: it is carried over from the input, which
+removes the blur and the checkerboard artefacts of pixel-generating generators. The
+mask $\sigma(m)$ is supervised with the ISTD shadow masks as an auxiliary task.
+
+\paragraph{Background removal by alpha matting.}
+The matte head predicts a logit whose sigmoid is the opacity $\alpha$. The composite
+$\alpha\odot I$ reproduces the ``object on black'' output of the thesis system, and
+any background $B$ can be inserted with $\alpha\odot I+(1-\alpha)\odot B$
+\citep{porter1984compositing}.
+
+\subsection{Resolution-decoupled inference}\label{sec:gf}
+
+Relighting maps and mattes are smooth inside objects and change at image edges. The
+guided filter \citep{he2013guided} models a map $P$ locally as a linear function of a
+guide image $Y$, $P\approx a_k Y + b_k$ in every window $\omega_k$ of radius $r$:
+\begin{equation}
+a_k=\frac{\operatorname{cov}_{\omega_k}(Y_{\downarrow},P_{\downarrow})}{\operatorname{var}_{\omega_k}(Y_{\downarrow})+\epsilon},\qquad
+b_k=\bar{P}_{\downarrow,k}-a_k\,\bar{Y}_{\downarrow,k}.
+\end{equation}
+In the fast guided filter \citep{he2015fast} the coefficients are fitted on the
+low-resolution pair, averaged over the windows, bilinearly upsampled to $H\times W$
+($\bar{a}^{\uparrow}$, $\bar{b}^{\uparrow}$) and applied to the full-resolution guide:
+$P=\bar{a}^{\uparrow}\odot Y+\bar{b}^{\uparrow}$. We use $r=2$ and
+$\epsilon=10^{-3}$. The network therefore always processes about $256\times192$ pixels,
+and only the upsampling and Eq.~\eqref{eq:relight}---a few tens of arithmetic
+operations per output pixel---scale with the photograph. Our implementation computes
+the output in bands of rows, in parallel when several cores are available; a
+12-megapixel result needs \MemTwelve\,MB of memory besides the model and the input
+image.
+
+\subsection{Discriminator and objectives}
+
+The discriminator is a PatchGAN \citep{isola2017pix2pix} conditioned on the input
+($3+3$ channels), with three stride-2 $4\times4$ convolutions (32, 64 and 128 channels),
+a $3\times3$ convolution and a $3\times3$ output layer, spectral normalisation
+\citep{miyato2018spectral} and the least-squares GAN loss \citep{mao2017lsgan}. It has
+0.32\,M parameters (pix2pix: 6.97\,M).
+
+For shadow removal, with ground truth $Y^\ast$ and mask $M$, the generator minimises
+\begin{equation}
+\mathcal{L}_G = \lambda_{\mathrm{rec}}\Big(\|\hat{Y}-Y^\ast\|_1 + \frac{\|M\odot(\hat{Y}-Y^\ast)\|_1}{\|M\|_1+1}\Big)
++ \lambda_{\mathrm{mask}}\,\mathrm{BCE}(\sigma(m),M) + \lambda_{\mathrm{adv}}\,\mathbb{E}\big[(D(I,\hat{Y})-1)^2\big],
+\end{equation}
+with $\lambda_{\mathrm{rec}}=100$, $\lambda_{\mathrm{mask}}=10$ and
+$\lambda_{\mathrm{adv}}=1$; $\|\cdot\|_1$ denotes the mean absolute error. The second
+reconstruction term re-weights the shadow region, which covers only a small part of
+most images. For background removal the reconstruction term is
+$10\,(\mathrm{BCE}(\alpha,M)+\mathcal{L}_{\mathrm{IoU}}(\alpha,M)) + 10\,\|\alpha\odot I - M\odot I\|_1$,
+and the discriminator judges the composites $\alpha\odot I$.
+
+\subsection{Two-mode training}
+
+Every iteration samples one of two modes with equal probability.
+\emph{Mode A} (protocol resolution) uses the whole training image resized to
+$256\times256$ with random resized cropping (80--100\,\% of the area) and horizontal
+flips; the maps are applied at the network resolution and the adversarial loss is
+active. \emph{Mode B} (decoupled resolution) takes a random high-resolution crop
+($384\times512$ for ISTD, $288\times288$ for DUTS), feeds the network a copy
+down-scaled by two, and transfers the maps to the crop with a differentiable PyTorch
+implementation of the fast guided filter before computing the loss. Mode B teaches the
+network to predict maps whose edges can be recovered from the guide, which is exactly
+the situation at inference.
+
+We use Adam \citep{kingma2015adam} ($\beta_1=0.5$, $\beta_2=0.999$), a learning rate of
+$2\times10^{-4}$ (half for the pre-trained encoder) with 200 warm-up iterations and
+cosine decay, batches of 8, and an exponential moving average of the generator weights
+\citep{yazici2019ema} (decay 0.999) that is used for evaluation. Training runs in
+bfloat16 mixed precision on the CPU.
+
+% =====================================================================
+\section{Experiments}\label{sec:experiments}
+
+\subsection{Datasets and protocols}
+
+\paragraph{ISTD.} The ISTD dataset \citep{wang2018stcgan} contains 1,870 triplets
+(shadow image, shadow mask, shadow-free image) of $640\times480$ pixels from 135
+scenes, split into 1,330 training and 540 test triplets. Following the literature we
+report the error in the CIELAB colour space in the shadow region (S), the non-shadow
+region (NS) and the whole image (All). Although the literature calls it RMSE, the
+standard evaluation code computes the mean absolute difference of the L, a and b
+channels; we follow this convention and average over all pixels of the test set. PSNR
+and SSIM \citep{wang2004ssim} are computed in RGB. The \emph{protocol} setting resizes
+images to $256\times256$ (bicubic; masks bilinear and thresholded); the
+\emph{full-resolution} setting evaluates at $640\times480$. Our evaluation code
+reproduces the error of the unprocessed input reported in the literature
+(S/NS/All $=$ \IdS/\IdNS/\IdAll{} versus 32.10/7.09/10.88 in \citep{guo2023shadowformer}).
+
+\paragraph{DUTS.} For background removal we train on DUTS-TR (10,553 images) and test
+on DUTS-TE (5,019 images) \citep{wang2017duts}, the standard SOD benchmark, using the
+mean absolute error (MAE), the maximum and mean F-measure ($\beta^2=0.3$)
+\citep{achanta2009frequency}, the weighted F-measure $F^w_\beta$
+\citep{margolin2014wfmeasure}, the S-measure $S_m$ \citep{fan2017smeasure} and the
+mean E-measure $E_m$ \citep{fan2018emeasure}. The matte is predicted at
+$256\times256$ and guided-upsampled to the original image size.
+
+\paragraph{Thesis baseline.} We re-implemented the thesis pix2pix model in PyTorch,
+faithful to the original Keras code: a U-Net-256 generator, a $70\times70$ PatchGAN,
+batch normalisation in training mode and dropout active at inference, Adam with a
+learning rate of $10^{-4}$, batch size 1, and loss weights 1 (adversarial, binary
+cross-entropy) and 98 ($L_1$). Both models are trained on the same CPU with the same
+number of threads. We save pix2pix snapshots every 3,000 iterations to compare at equal
+training time and to follow its convergence.
+
+\paragraph{Hardware.} All training and timing used \CPUName{} (4 logical cores); each
+training run used 2 threads, and no GPU was used at any stage.
+
+\subsection{Comparison with the thesis baseline}
+
+Table~\ref{tab:main} compares the two models at equal and at longer training time.
+\MainResultSentence
+
+\input{generated/table_main}
+
+\begin{figure}[t]
+\centering
+\figfile[width=0.72\linewidth]{convergence.pdf}
+\caption{Whole-image error on the ISTD test set (protocol setting) against CPU training
+time. Dashed: the unprocessed input.}
+\label{fig:convergence}
+\end{figure}
+
+\subsection{Comparison with published shadow removal methods}
+
+Table~\ref{tab:sota} places the proposed model among published methods on ISTD. The
+published numbers are copied from \citet{yang2022labnet} (which reports parameters and
+FLOPs) and \citet{guo2023shadowformer}; evaluation code and protocol details differ
+slightly between papers, so differences of a few tenths should not be over-interpreted.
+\SotaSentence
+
+\input{generated/table_sota}
+
+\subsection{Full-resolution shadow removal}
+
+Table~\ref{tab:fullres} evaluates the 640$\times$480 test images directly. ``Bicubic''
+upsamples the $256\times256$ output, as the thesis application did; ``direct'' runs the
+network on the full image; ``decoupled'' is the proposed guided-filter pipeline.
+\FullresSentence
+
+\input{generated/table_fullres}
+
+\subsection{Background removal}
+
+Table~\ref{tab:matte} reports DUTS-TE results. \MatteSentence
+
+\input{generated/table_matte}
+
+\subsection{Ablation study}
+
+To isolate the design choices we trained shortened versions (2,000 iterations, about
+\AblMinutes{}~minutes each) of the full model and of six variants
+(Table~\ref{tab:ablation}). \AblationSentence
+
+\input{generated/table_ablation}
+
+\subsection{Efficiency and deployment}
+
+Table~\ref{tab:speed} reports model size and CPU latency. \SpeedSentence
+
+\input{generated/table_speed}
+
+\subsection{Qualitative results}
+
+Figure~\ref{fig:qual_shadow} shows shadow removal results on ISTD test images and
+Figure~\ref{fig:qual_matte} background removal results on DUTS-TE. \QualSentence
+
+\begin{figure}[t]
+\centering
+\figfile[width=\linewidth]{qualitative_shadow.pdf}
+\caption{Shadow removal on ISTD test images (full resolution). From left to right:
+input, thesis pix2pix (bicubic upsampling), proposed, ground truth, and the predicted
+shadow mask.}
+\label{fig:qual_shadow}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\figfile[width=\linewidth]{qualitative_matte.pdf}
+\caption{Background removal on DUTS-TE. From left to right: input, predicted alpha
+matte, composite on a new background, and ground-truth mask.}
+\label{fig:qual_matte}
+\end{figure}
+
+\subsection{Limitations}
+
+ISTD shadow-free images were captured at a different time than the shadow images, so
+the non-shadow regions of the ground truth differ slightly in colour and brightness from
+the input \citep{le2019sid}; our offset maps partly learn this global shift, which
+favours the metric without being a real improvement. ISTD and DUTS contain mostly
+outdoor scenes and single salient objects, respectively; soft shadows, multiple
+overlapping shadows, hair and transparent objects remain difficult (Fig.~\ref{fig:qual_shadow}
+and \ref{fig:qual_matte} include failure cases). Finally, our models are trained for
+hours on a CPU; longer training on a GPU would likely improve accuracy further, and the
+same design could use a larger backbone where more computation is available.
+
+% =====================================================================
+\section{Web application}\label{sec:app}
+
+The models are exported to ONNX and served by a FastAPI application that depends only
+on NumPy, Pillow and ONNX Runtime, without a deep-learning framework; a Dockerfile is
+provided. The REST API offers \texttt{/api/shadow} and \texttt{/api/background}
+(transparent, colour, blurred or custom background) and returns timing information.
+The browser interface (English and Arabic, right-to-left aware) provides drag-and-drop
+upload, a before/after comparison slider, background replacement, brightness, contrast
+and saturation adjustments and download. The server runs the network once per image;
+background changes and adjustments are applied in the browser, so they are
+instantaneous and cost no server time. Uploaded images are processed in memory and are
+not stored. Large photographs are processed at full resolution up to 16 megapixels.
+
+% =====================================================================
+\section{Conclusion}\label{sec:conclusion}
+
+We redesigned a pix2pix-based shadow and background removal system for accuracy per
+unit of computation. Predicting compact relighting and opacity maps instead of pixels,
+using a pre-trained mobile encoder, and decoupling the network resolution from the
+output resolution with a guided filter that is also part of training, gave a generator
+that is \ParamRatio{} times smaller and \MacRatio{} times cheaper than pix2pix, is more
+accurate when both are trained with the same CPU budget, and delivers
+full-resolution results in real time on a CPU. Future work includes training on larger
+and more diverse shadow datasets, soft-shadow and portrait-matting data, and
+quantisation-aware training for mobile deployment.
+
+% =====================================================================
+\section*{Declarations}
+
+\paragraph{Funding.} [To be completed by the authors.]
+
+\paragraph{Conflict of interest.} The authors declare that they have no conflict of interest.
+
+\paragraph{Data availability.} ISTD \citep{wang2018stcgan} and DUTS \citep{wang2017duts}
+are public datasets available from their authors for research use. No new data were
+collected.
+
+\paragraph{Code availability.} Source code, trained weights, evaluation scripts and the
+web application are available at \url{https://github.com/ileaderx/background_removal}.
+
+\paragraph{Author contributions.} W. Al Borom: conceptualisation, software,
+experiments, writing. X. Chen: supervision, writing (review and editing).
+[To be confirmed by the authors.]
+
+\paragraph{Acknowledgements.} This article extends the master's thesis of the first
+author \citep{alborom2024thesis}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

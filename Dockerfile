@@ -1,4 +1,4 @@
-# DeShade web app: CPU-only, no PyTorch (about 250 MB image).
+# DeShade web app: CPU-only, no PyTorch.
 #   docker build -t deshade .
 #   docker run --rm -p 8000:8000 deshade      -> http://localhost:8000
 FROM python:3.12-slim

@@ -86,9 +86,10 @@ def main():
     if args.threads:
         torch.set_num_threads(args.threads)
     dev = torch.device(args.device)
-    use_bf16 = (not args.no_bf16) and dev.type == "cpu"
-    amp_dtype = torch.bfloat16 if dev.type == "cpu" else torch.float16
-    use_amp = use_bf16 or dev.type == "cuda"
+    # bfloat16 autocast on CPUs and on GPUs that support it (no loss scaling needed); FP32 otherwise
+    use_bf16 = (not args.no_bf16) and (dev.type == "cpu" or (dev.type == "cuda" and torch.cuda.is_bf16_supported()))
+    amp_dtype = torch.bfloat16
+    use_amp = use_bf16
     cl = torch.channels_last
 
     # ------------------------------------------------------------------ data

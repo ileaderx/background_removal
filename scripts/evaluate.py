@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from deshade.data import DUTSTest, ISTDTest  # noqa: E402
 from deshade.guided_filter import fast_guided_upsample_torch, rgb_to_gray_torch  # noqa: E402
 from deshade.metrics import ShadowMetrics, SODMetrics, resize_protocol  # noqa: E402
-from deshade.checkpoint import load_generator  # noqa: E402
+from deshade.checkpoint import checkpoint_meta, load_generator  # noqa: E402
 from deshade.models import relight, shadow_output  # noqa: E402
 
 
@@ -157,13 +157,14 @@ def main():
     if args.threads:
         torch.set_num_threads(args.threads)
     G, a = (None, None) if args.identity else load_generator(args.ckpt)
+    meta = None if args.identity else checkpoint_meta(args.ckpt)
     if args.task == "shadow":
         res, times = eval_shadow(G, a, args.modes.split(","), args.save_dir, args.save_n, args.limit)
         out = {"task": "shadow", "ckpt": args.ckpt, "identity": args.identity, "results": res,
-               "eval_ms_per_img": {k: v * 1000 for k, v in times.items()}, "train_args": a}
+               "eval_ms_per_img": {k: v * 1000 for k, v in times.items()}, "train_args": a, "meta": meta}
     else:
         res = eval_matte(G, args.upsample.split(","), args.net, args.save_dir, args.save_n, args.limit)
-        out = {"task": "matte", "ckpt": args.ckpt, "net": args.net, "results": res, "train_args": a}
+        out = {"task": "matte", "ckpt": args.ckpt, "net": args.net, "results": res, "train_args": a, "meta": meta}
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w") as f:
         json.dump(out, f, indent=2)
