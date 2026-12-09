@@ -385,8 +385,14 @@ machine.
 
 \subsection{Comparison with the thesis baseline}
 
-Table~\ref{tab:main} compares the two models trained with the same budget.
-\MainResultSentence
+Table~\ref{tab:main} compares the two models trained with the same budget. The proposed model
+reduces the shadow-region error from \PixEqS{} to \LiteS{} (\SGainPct\,\% lower) and the whole-image
+error from \PixEqAll{} to \LiteAll{} (\AllGainPct\,\% lower), and raises PSNR from \PixEqPSNR{} to
+\LitePSNR{}~dB and SSIM from \PixEqSSIM{} to \LiteSSIM{}, with \MacRatio{} times fewer operations per
+image. Because pix2pix re-synthesises every pixel at $256\times256$, its error in the non-shadow region
+(\PixEqNS{}) is higher, and its SSIM lower, than those of the unprocessed input (\IdNS{} and
+\IdSSIM{}); the proposed model only relights the input and lowers the non-shadow error to \LiteNS{}.
+%CONVERGENCE%
 
 \input{generated/table_main}
 
@@ -434,8 +440,10 @@ work on a CPU (GFLOPs are twice the counted multiply--accumulates).}
 Table~\ref{tab:fullres} evaluates the 640$\times$480 test images directly. ``Bicubic''
 upsamples the $256\times256$ output, as the thesis application did; ``direct'' runs the
 network on the full image; ``decoupled'' is the proposed guided-filter pipeline.
-Bicubic upsampling blurs the photograph: with the proposed model the SSIM falls to \LiteBicSSIM{}, far below that of the unprocessed
-input (\IdFullSSIM{}), and the whole-image error rises to \LiteBicAll{}. Running the network directly on
+The thesis pipeline (pix2pix with bicubic upsampling) improves only slightly on the unprocessed input
+at this resolution (All \PixBicAll{} versus \IdFullAll{}) and lowers the SSIM from \IdFullSSIM{} to
+\PixBicSSIM{}. Upsampled in the same way, the output of the proposed model is also blurred: its SSIM
+falls to \LiteBicSSIM{} and its whole-image error rises to \LiteBicAll{}. Running the network directly on
 the $640\times480$ image costs 6.25 times more operations and is also less accurate (All
 \LiteDirAll{}), probably because the network was trained on copies down-scaled by a factor of two or more,
 in which shadows cover fewer pixels. The decoupled pipeline is the most accurate of the three settings (All \LiteFullAll{},

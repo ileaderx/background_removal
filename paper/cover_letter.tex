@@ -24,9 +24,9 @@ research article in \textit{\Journal}.
 
 Generative adversarial networks are widely used for shadow and background removal, but they are too
 heavy for CPU-only servers and laptops and they return low-resolution images. Our manuscript shows
-that the computation can be reduced by an order of magnitude without losing accuracy. The generator
-predicts compact relighting maps or an alpha matte, and a guided filter transfers them to the full
-resolution of the photograph. As a result:
+that a generator needing ten times fewer operations can also be considerably more accurate when the
+training budget is small. The generator predicts compact relighting maps or an alpha matte, and a
+guided filter transfers them to the full resolution of the photograph. As a result:
 \begin{itemize}
 \item the generator has \LiteParams\,M parameters and needs \LiteGMACs~GMACs, \ParamRatio{} times fewer
 parameters and \MacRatio{} times fewer operations than the pix2pix generator it replaces;
@@ -36,9 +36,10 @@ parameters and \MacRatio{} times fewer operations than the pix2pix generator it 
 \item a full-resolution $640\times480$ result takes \EteVGA~ms and a 12-megapixel result \EteTwelve~ms
 on a single CPU core.
 \end{itemize}
-All experiments use public benchmarks and standard protocols. The code, trained models, evaluation
-scripts and a web application are publicly available, so every number in the manuscript can be
-reproduced.
+All experiments use public benchmarks and standard protocols, and the manuscript also states where
+the proposed models remain less accurate than larger published methods. The code, trained models,
+evaluation scripts and a web application are publicly available, so that all experiments can be
+repeated.
 
 The manuscript extends the first author's master's thesis (Zhejiang Normal University, 2024), which
 is cited in the article. The model, the training method, the experiments and the text are new. The
