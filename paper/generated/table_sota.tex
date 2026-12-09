@@ -1,0 +1,34 @@
+\begin{table}[t]
+\centering
+\caption{The proposed model among published shadow removal methods on ISTD ($256\times256$ setting).
+Published errors, PSNR and parameter counts are taken from \citet{guo2023shadowformer} (Table~1),
+except LAB-Net, from \citet{yang2022labnet}; GFLOPs are those reported by \citet{yang2022labnet}. For our
+two rows GFLOPs are $2\times$ the counted multiply--accumulates. SSIM is omitted because its
+implementations differ between papers. All published methods were trained on GPUs; our models were
+trained for a few hours on a CPU.}
+\label{tab:sota}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Params (M) & GFLOPs & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & PSNR$\uparrow$ \\
+\midrule
+Input image (reported) & -- & -- & 32.10 & 7.09 & 10.88 & 20.56 \\
+Input image (our evaluation code) & -- & -- & 32.75 & 6.84 & 10.93 & 20.56 \\
+\midrule
+Guo et al. \citep{guo2013paired} & -- & -- & 18.65 & 7.76 & 9.26 & 23.08 \\
+ST-CGAN \citep{wang2018stcgan} & 31.8 & 17.88 & 9.99 & 6.05 & 6.65 & 27.44 \\
+Mask-ShadowGAN \citep{hu2019maskshadowgan} & 13.8 & -- & 12.67 & 6.68 & 7.41 & -- \\
+DSC \citep{hu2020dsc} & 22.3 & 123.47 & 8.72 & 5.04 & 5.59 & 29.00 \\
+DHAN \citep{cun2020dhan} & 21.8 & 262.87 & 7.49 & 5.30 & 5.66 & 29.11 \\
+Fu et al. \citep{fu2021autoexposure} & 186.5 & 160.32 & 7.91 & 5.51 & 5.88 & 27.19 \\
+EMDN \citep{zhu2022emdn} & 10.1 & 56.13 & 8.29 & 4.55 & 5.09 & 29.85 \\
+LAB-Net \citep{yang2022labnet} & 0.93 & 59.62 & 6.65 & 4.49 & 4.84 & 30.49 \\
+ShadowFormer-S \citep{guo2023shadowformer} & 2.40 & -- & 6.16 & 3.90 & 4.27 & 31.81 \\
+ShadowFormer-L \citep{guo2023shadowformer} & 9.30 & -- & 5.96 & 3.72 & 4.09 & 32.21 \\
+\midrule
+pix2pix (thesis), re-trained here & 54.4 & 12.10 & -- & -- & -- & -- \\
+\textbf{Proposed} & \textbf{2.89} & \textbf{1.17} & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

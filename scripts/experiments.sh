@@ -54,7 +54,7 @@ case "${1:-}" in
   eval)
     mkdir -p results
     T=${THREADS:-4}
-    $PY scripts/evaluate.py --task shadow --identity --out results/shadow_identity.json --threads "$T"
+    $PY scripts/evaluate.py --task shadow --identity --modes protocol,decoupled --out results/shadow_identity.json --threads "$T"
     $PY scripts/evaluate.py --task shadow --ckpt runs/shadow_lite_L/final.pt --out results/shadow_lite_L.json \
         --save-dir results/samples/shadow_lite_L --save-n 540 --threads "$T"
     $PY scripts/evaluate.py --task shadow --ckpt runs/shadow_pix2pix/final.pt --out results/shadow_pix2pix.json \

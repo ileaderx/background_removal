@@ -32,8 +32,8 @@ FIG = os.path.join(ROOT, "paper", "figures")
 PUBLISHED_ISTD_256 = [
     # name, cite key, params (M), S, NS, All, PSNR, SSIM
     ("Guo et al.", "guo2013paired", None, 18.65, 7.76, 9.26, 23.08, 0.919),
-    ("Mask-ShadowGAN", "hu2019maskshadowgan", 13.8, 12.67, 6.68, 7.41, None, None),
     ("ST-CGAN", "wang2018stcgan", 31.8, 9.99, 6.05, 6.65, 27.44, 0.929),
+    ("Mask-ShadowGAN", "hu2019maskshadowgan", 13.8, 12.67, 6.68, 7.41, None, None),
     ("DSC", "hu2020dsc", 22.3, 8.72, 5.04, 5.59, 29.00, 0.944),
     ("DHAN", "cun2020dhan", 21.8, 7.49, 5.30, 5.66, 29.11, 0.954),
     ("Fu et al.", "fu2021autoexposure", 186.5, 7.91, 5.51, 5.88, 27.19, 0.945),
@@ -67,11 +67,11 @@ PUBLISHED_DUTS = [
 ABLATIONS = [  # run name, description
     ("abl_full", "Full model"),
     ("abl_no_pretrained", "w/o ImageNet pre-training"),
-    ("abl_rgb", "Pixel (RGB) output instead of maps"),
+    ("abl_rgb", "RGB output instead of maps"),
     ("abl_no_adv", "w/o adversarial loss"),
-    ("abl_no_modeB", "w/o decoupled-resolution training (mode B)"),
+    ("abl_no_modeB", "w/o mode B (single resolution)"),
     ("abl_no_attention", "w/o ECA attention"),
-    ("abl_small", "Small variant (MobileNetV3-Small encoder)"),
+    ("abl_small", "MobileNetV3-Small encoder"),
 ]
 
 
@@ -291,7 +291,7 @@ protocol). S, NS and All are Lab errors in the shadow region, the non-shadow reg
 with 2 threads; iterations are given as iterations $\times$ batch size.}}
 \label{{tab:main}}
 \small
-\setlength{{\tabcolsep}}{{4pt}}
+\setlength{{\tabcolsep}}{{3pt}}
 \begin{{tabular}}{{lrrrrrrrrr}}
 \toprule
 Model & Params (M) & GMACs & Iterations & Train (min) & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & PSNR$\uparrow$ & SSIM$\uparrow$ \\
@@ -307,9 +307,9 @@ def table_sota(cx, eq):
     lite, p2p = load("shadow_lite_L.json"), load("shadow_pix2pix.json")
     ident = load("shadow_identity.json")
 
-    def row(name, cite, params, gflops, s, ns, al, ps, ss, emph=False):
+    def row(name, cite, params, gflops, s, ns, al, ps, ss=None, emph=False):
         cells = [name + (f" \\citep{{{cite}}}" if cite else ""), f(params, 2 if params and params < 10 else 1),
-                 f(gflops), f(s), f(ns), f(al), f(ps), f(ss, 3)]
+                 f(gflops), f(s), f(ns), f(al), f(ps)]
         if emph:
             cells = [f"\\textbf{{{c}}}" if c != "--" else c for c in cells]
         return " & ".join(cells) + " \\\\"
@@ -318,11 +318,11 @@ def table_sota(cx, eq):
     s, ns, al, ps, ss = shadow_row(ident)
     out.append(row("Input image (our evaluation code)", None, None, None, s, ns, al, ps, ss))
     out.append("\\midrule")
-    for name, cite, params, s, ns, al, ps, ss in PUBLISHED_ISTD_256[:8]:
+    for name, cite, params, s, ns, al, ps, ss in PUBLISHED_ISTD_256[:7]:
         out.append(row(name, cite, params, PUBLISHED_GFLOPS.get(name), s, ns, al, ps, ss))
     name, cite, params, s, ns, al, ps, ss = PUBLISHED_LABNET
     out.append(row(name, cite, params, PUBLISHED_GFLOPS.get(name), s, ns, al, ps, ss))
-    for name, cite, params, s, ns, al, ps, ss in PUBLISHED_ISTD_256[8:]:
+    for name, cite, params, s, ns, al, ps, ss in PUBLISHED_ISTD_256[7:]:
         out.append(row(name, cite, params, PUBLISHED_GFLOPS.get(name), s, ns, al, ps, ss))
     out.append("\\midrule")
     out.append(row("pix2pix (thesis), re-trained here", None, cx["p2p"]["params_M"], 2 * cx["p2p"]["GMACs_256"],
@@ -333,16 +333,17 @@ def table_sota(cx, eq):
     write("table_sota.tex", rf"""\begin{{table}}[t]
 \centering
 \caption{{The proposed model among published shadow removal methods on ISTD ($256\times256$ setting).
-Published errors, PSNR, SSIM and parameter counts are taken from \citet{{guo2023shadowformer}} (Table~1),
+Published errors, PSNR and parameter counts are taken from \citet{{guo2023shadowformer}} (Table~1),
 except LAB-Net, from \citet{{yang2022labnet}}; GFLOPs are those reported by \citet{{yang2022labnet}}. For our
-two rows GFLOPs are $2\times$ the counted multiply--accumulates. All published methods were trained on
-GPUs; our models were trained for a few hours on a CPU.}}
+two rows GFLOPs are $2\times$ the counted multiply--accumulates. SSIM is omitted because its
+implementations differ between papers. All published methods were trained on GPUs; our models were
+trained for a few hours on a CPU.}}
 \label{{tab:sota}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{lrrrrrrr}}
+\begin{{tabular}}{{lrrrrrr}}
 \toprule
-Method & Params (M) & GFLOPs & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & PSNR$\uparrow$ & SSIM$\uparrow$ \\
+Method & Params (M) & GFLOPs & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & PSNR$\uparrow$ \\
 \midrule
 {body}
 \bottomrule
@@ -375,15 +376,15 @@ def table_fullres(cx):
     out.append("\\midrule")
     out.append("\\multicolumn{7}{l}{\\textit{Published, original resolution \\citep{guo2023shadowformer}}} \\\\")
     s, ns, al, ps, ss = PUBLISHED_INPUT_FULL
-    out.append(f"Input image (reported) & -- & {f(s)} & {f(ns)} & {f(al)} & {f(ps)} & {f(ss, 3)} \\\\")
+    out.append(f"Input image (reported) & -- & {f(s)} & {f(ns)} & {f(al)} & {f(ps)} & -- \\\\")
     for name, cite, params, s, ns, al, ps, ss in PUBLISHED_ISTD_FULL:
-        out.append(f"{name} \\citep{{{cite}}} & -- & {f(s)} & {f(ns)} & {f(al)} & {f(ps)} & {f(ss, 3)} \\\\")
+        out.append(f"{name} \\citep{{{cite}}} & -- & {f(s)} & {f(ns)} & {f(al)} & {f(ps)} & -- \\\\")
     body = "\n".join(out)
     write("table_fullres.tex", rf"""\begin{{table}}[t]
 \centering
 \caption{{Shadow removal at the original ISTD resolution ($640\times480$). GMACs are those of the network
 for one image. ``Decoupled'' runs the network on a $256\times192$ copy and transfers the maps with the fast
-guided filter.}}
+guided filter. SSIM is given for our experiments only, as implementations differ between papers.}}
 \label{{tab:fullres}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}
@@ -456,7 +457,7 @@ def table_ablation(cx):
     bd = [bold_best([f(v) for v in cols_d[j]], list(cols_d[j])) for j in range(3)]
     out = []
     for i, (desc, c, p, dcp, mins) in enumerate(rows):
-        out.append(f"{desc} & {f(c['params_M'])} & {f(c['GMACs_256'])} & {fint(mins)} & "
+        out.append(f"{desc} & {f(c['params_M'])} & {fint(mins)} & "
                    + " & ".join(bp[j][i] for j in range(3)) + " & " + " & ".join(bd[j][i] for j in range(3)) + " \\\\")
         if i == 0:
             out.append("\\midrule")
@@ -464,15 +465,17 @@ def table_ablation(cx):
     write("table_ablation.tex", rf"""\begin{{table}}[t]
 \centering
 \caption{{Ablation study on ISTD. Every variant is trained with the same short schedule (2,000 iterations,
-batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline.}}
+batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline.
+The MobileNetV3-Small variant needs {f(cx["lite_s"]["GMACs_256"])}~GMACs at $256\times256$; all other
+variants need {f(cx["lite"]["GMACs_256"])}~GMACs.}}
 \label{{tab:ablation}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{lrrrrrrrrr}}
+\begin{{tabular}}{{lrrrrrrrr}}
 \toprule
-& & & & \multicolumn{{3}}{{c}}{{$256\times256$ protocol}} & \multicolumn{{3}}{{c}}{{full resolution, decoupled}} \\
-\cmidrule(lr){{5-7}}\cmidrule(lr){{8-10}}
-Variant & Params (M) & GMACs & Train (min) & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ \\
+& & & \multicolumn{{3}}{{c}}{{$256\times256$ protocol}} & \multicolumn{{3}}{{c}}{{full resolution}} \\
+\cmidrule(lr){{4-6}}\cmidrule(lr){{7-9}}
+Variant & Params (M) & Train (min) & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ \\
 \midrule
 {body}
 \bottomrule
@@ -490,44 +493,44 @@ def table_speed(cx):
         return get(lat, f"{th}_threads", *keys, "median_ms")
 
     rows = [
-        ("pix2pix (thesis)", cx["p2p"], sizes.get("pix2pix"),
+        ("pix2pix (thesis)", sizes.get("pix2pix"),
          [ms(t, "onnxruntime", "pix2pix_G@256x256") for t in (1, 4)],
          [ms(t, "end_to_end", "640x480", "thesis pix2pix@256 + bicubic") for t in (1, 4)],
          [ms(t, "end_to_end", "4000x3000 (12 MP)", "thesis pix2pix@256 + bicubic") for t in (1, 4)]),
-        ("Proposed, FP32", cx["lite"], sizes.get("shadow_fp32"),
+        ("Proposed, FP32", sizes.get("shadow_fp32"),
          [ms(t, "onnxruntime", "lite_L_shadow_fp32@256x256") for t in (1, 4)],
          [ms(t, "end_to_end", "640x480", "proposed decoupled (fp32)") for t in (1, 4)],
          [ms(t, "end_to_end", "4000x3000 (12 MP)", "proposed decoupled (fp32)") for t in (1, 4)]),
-        ("Proposed, INT8", cx["lite"], sizes.get("shadow_int8"),
+        ("Proposed, INT8", sizes.get("shadow_int8"),
          [ms(t, "onnxruntime", "lite_L_shadow_int8@256x256") for t in (1, 4)],
          [ms(t, "end_to_end", "640x480", "proposed decoupled (int8)") for t in (1, 4)],
          [ms(t, "end_to_end", "4000x3000 (12 MP)", "proposed decoupled (int8)") for t in (1, 4)]),
-        ("Proposed, direct full-res.", cx["lite"], sizes.get("shadow_fp32"),
+        ("Proposed, direct", sizes.get("shadow_fp32"),
          [None, None],
          [ms(t, "end_to_end", "640x480", "proposed direct full-res (network only)") for t in (1, 4)],
          [None, None]),
     ]
     out = []
-    for name, c, size, net, vga, mp12 in rows:
-        cells = [name, f(c["params_M"]), f(size, 1)] + [fint(v) for v in net + vga + mp12]
+    for name, size, net, vga, mp12 in rows:
+        cells = [name, f(size, 1)] + [fint(v) for v in net + vga + mp12]
         out.append(" & ".join(cells) + " \\\\")
     body = "\n".join(out)
     cpu = (get(bench, "machine", "cpu") or "CPU").replace("(R)", "").replace("(TM)", "").replace("_", "\\_")
     write("table_speed.tex", rf"""\begin{{table}}[t]
 \centering
-\caption{{CPU latency in milliseconds (median) with ONNX Runtime on {cpu}, with 1 and 4 threads. ``Network''
-is one $256\times256$ forward pass; the other columns give the time from an RGB photograph to the
-full-resolution result, including resizing, inference and upsampling (the thesis pipeline upsamples its
-$256\times256$ output bicubically). ``Direct'' runs the proposed network on the full $640\times480$ image
-(network time only).}}
+\caption{{ONNX file size and CPU latency in milliseconds (median) with ONNX Runtime on {cpu}, with 1
+and 4 threads. ``Network'' is one $256\times256$ forward pass; the other columns give the time from an
+RGB photograph to the full-resolution result, including resizing, inference and upsampling (the thesis
+pipeline upsamples its $256\times256$ output bicubically). ``Direct'' runs the proposed network on the
+full $640\times480$ image (network time only).}}
 \label{{tab:speed}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}
-\begin{{tabular}}{{lrrrrrrrr}}
+\begin{{tabular}}{{lrrrrrrr}}
 \toprule
-& & & \multicolumn{{2}}{{c}}{{Network $256^2$}} & \multicolumn{{2}}{{c}}{{$640\times480$ result}} & \multicolumn{{2}}{{c}}{{12\,MP result}} \\
-\cmidrule(lr){{4-5}}\cmidrule(lr){{6-7}}\cmidrule(lr){{8-9}}
-Model & Params (M) & File (MB) & 1 thr. & 4 thr. & 1 thr. & 4 thr. & 1 thr. & 4 thr. \\
+& & \multicolumn{{2}}{{c}}{{Network $256^2$}} & \multicolumn{{2}}{{c}}{{$640\times480$ result}} & \multicolumn{{2}}{{c}}{{12\,MP result}} \\
+\cmidrule(lr){{3-4}}\cmidrule(lr){{5-6}}\cmidrule(lr){{7-8}}
+Model & MB & 1 thr. & 4 thr. & 1 thr. & 4 thr. & 1 thr. & 4 thr. \\
 \midrule
 {body}
 \bottomrule
@@ -596,32 +599,57 @@ def fig_convergence():
     print("wrote paper/figures/convergence.pdf")
 
 
+# label offsets (points) for the published methods in the efficiency figure, to avoid collisions
+_LABEL_OFFSET = {"DHAN": (5, 4), "DSC": (5, -9), "ShadowFormer-L": (5, 3), "ShadowFormer-S": (5, 3),
+                 "EMDN": (5, 3), "Fu et al.": (-8, 6), "ST-CGAN": (5, 3), "Mask-ShadowGAN": (5, 3), "LAB-Net": (5, 3)}
+
+
 def fig_efficiency(cx):
+    """ISTD whole-image error against parameters (left) and GFLOPs (right), log scales. Published
+    errors and parameters from ShadowFormer's Table 1 (LAB-Net from its own paper); GFLOPs as
+    reported by LAB-Net; our two models measured here (GFLOPs = 2 x MACs)."""
+    from matplotlib.ticker import FuncFormatter, LogLocator
+
     lite, p2p = load("shadow_lite_L.json"), load("shadow_pix2pix.json")
     plt = mpl()
-    fig, ax = plt.subplots(figsize=(4.6, 2.9))
-    ax.grid(True, color=GRID, linewidth=0.6)
-    ax.set_axisbelow(True)
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), sharey=True)
     pub = [r for r in PUBLISHED_ISTD_256 if r[2]] + [PUBLISHED_LABNET]
-    for name, _, params, s, ns, al, _, _ in pub:
-        ax.plot(params, al, linestyle="none", marker="o", markersize=5, markerfacecolor=GRAY,
-                markeredgecolor="white", markeredgewidth=1, zorder=3)
-        ax.annotate(name, (params, al), xytext=(4, 3), textcoords="offset points", fontsize=6.5, color=INK2)
     ours = []
     if p2p:
-        ours.append(("pix2pix (thesis), re-trained here", cx["p2p"]["params_M"], shadow_row(p2p)[2], ORANGE, "s"))
+        ours.append(("pix2pix (thesis)", cx["p2p"]["params_M"], 2 * cx["p2p"]["GMACs_256"], shadow_row(p2p)[2],
+                     ORANGE, "s"))
     if lite:
-        ours.append(("Proposed", cx["lite"]["params_M"], shadow_row(lite)[2], BLUE, "o"))
-    for name, params, al, color, marker in ours:
-        ax.plot(params, al, linestyle="none", marker=marker, markersize=7, markerfacecolor=color,
-                markeredgecolor="white", markeredgewidth=1.2, zorder=4)
-        ax.annotate(name, (params, al), xytext=(5, -9), textcoords="offset points", fontsize=7, color=INK,
-                    fontweight="bold")
-    ax.set_xscale("log")
-    ax.set_xlabel("Generator parameters (millions, log scale)")
-    ax.set_ylabel("ISTD error, whole image (Lab)")
-    ax.set_xlim(0.5, 400)
-    fig.tight_layout()
+        ours.append(("Proposed", cx["lite"]["params_M"], 2 * cx["lite"]["GMACs_256"], shadow_row(lite)[2], BLUE, "o"))
+    for k, ax in enumerate(axes):
+        ax.grid(True, color=GRID, linewidth=0.6)
+        ax.set_axisbelow(True)
+        for name, _, params, s_, ns, al, _, _ in pub:
+            x = params if k == 0 else PUBLISHED_GFLOPS.get(name)
+            if x is None:
+                continue
+            ax.plot(x, al, linestyle="none", marker="o", markersize=5, markerfacecolor=GRAY,
+                    markeredgecolor="white", markeredgewidth=1, zorder=3)
+            dx, dy = _LABEL_OFFSET.get(name, (5, 3))
+            ax.annotate(name, (x, al), xytext=(dx, dy), textcoords="offset points", fontsize=6.5, color=INK2,
+                        ha="right" if dx < 0 else "left")
+        for name, params, gflops, al, color, marker in ours:
+            if al is None:
+                continue
+            x = params if k == 0 else gflops
+            ax.plot(x, al, linestyle="none", marker=marker, markersize=7, markerfacecolor=color,
+                    markeredgecolor="white", markeredgewidth=1.2, zorder=4)
+            ax.annotate(name, (x, al), xytext=(6, -3), textcoords="offset points", fontsize=7, color=INK,
+                        fontweight="bold", va="top")
+        ax.set_xscale("log")
+        ax.xaxis.set_major_locator(LogLocator(base=10))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.set_xlabel("Parameters (millions)" if k == 0 else "GFLOPs at 256×256")
+    ys = [r[5] for r in pub] + [o[3] for o in ours if o[3] is not None]
+    axes[0].set_ylim(min(ys) - 0.35, max(ys) + 0.35)
+    axes[0].set_xlim(0.5, 600)
+    axes[1].set_xlim(0.5, 600)
+    axes[0].set_ylabel("ISTD error, whole image (Lab)")
+    fig.tight_layout(w_pad=1.5)
     fig.savefig(os.path.join(FIG, "efficiency.pdf"))
     fig.savefig(os.path.join(FIG, "efficiency.png"), dpi=200)
     plt.close(fig)
@@ -738,6 +766,80 @@ def highlights(m):
     print("wrote paper/highlights.md")
 
 
+def readme_results(cx, eq):
+    """Markdown result tables, written into README.md between the results markers."""
+    ident, lite, p2p = load("shadow_identity.json"), load("shadow_lite_L.json"), load("shadow_pix2pix.json")
+    matte, bench = load("matte_lite_L.json"), load("benchmark.json")
+    onnx_s, onnx_m = load("onnx_shadow_fp32.json"), load("onnx_matte_fp32.json")
+
+    def srow(name, res, mode="protocol", meta=None):
+        s_, ns, al, ps, ss = shadow_row(res, mode)
+        tm = get(meta, "train_minutes")
+        it = get(meta, "iters")
+        train = f"{fint(it)} it, {fint(tm)} min" if tm else ""
+        return f"| {name} | {train} | {f(s_)} | {f(ns)} | {f(al)} | {f(ps)} | {f(ss, 3)} |"
+
+    lines = [
+        "**Shadow removal**, ISTD test set (540 images, 256×256 protocol). S, NS, All: Lab error in the shadow,",
+        "non-shadow and whole image (lower is better). Training on CPU with 2 threads.",
+        "",
+        "| Model | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |",
+        "|---|---|---|---|---|---|---|",
+        srow("Input image (no processing)", ident),
+        srow("pix2pix (thesis), equal training time", eq, meta=get(eq, "meta")),
+        srow("pix2pix (thesis), longest run", p2p, meta=get(p2p, "meta")),
+        srow("**DeShade**", lite, meta=get(lite, "meta")),
+        "",
+        "**Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps",
+        "to the original pixels.",
+        "",
+        "| Pipeline | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |",
+        "|---|---|---|---|---|---|---|",
+        srow("Input image (no processing)", ident, "decoupled"),
+        srow("pix2pix (thesis) + bicubic upsampling", p2p, "bicubic", get(p2p, "meta")),
+        srow("**DeShade**, deployed ONNX model", onnx_s, "fullres", get(lite, "meta")),
+    ]
+    mg = get(matte, "results", "guided")
+    og = get(onnx_m, "results", "guided")
+    lines += [
+        "",
+        "**Background removal**, DUTS-TE (5,019 images), matte upsampled to the original size.",
+        "",
+        "| Model | Size | max F ↑ | MAE ↓ | weighted F ↑ | S-measure ↑ |",
+        "|---|---|---|---|---|---|",
+        f"| DeShade (PyTorch) | {f(cx['lite_matte']['params_M'], 2)} M params | {f(get(mg, 'maxF'), 3)} | "
+        f"{f(get(mg, 'MAE'), 3)} | {f(get(mg, 'wF'), 3)} | {f(get(mg, 'Sm'), 3)} |",
+        f"| DeShade, deployed ONNX model | {f(get(onnx_m, 'bytes') / 2**20, 1) if onnx_m else '--'} MB | "
+        f"{f(get(og, 'maxF'), 3)} | {f(get(og, 'MAE'), 3)} | {f(get(og, 'wF'), 3)} | {f(get(og, 'Sm'), 3)} |",
+    ]
+    e2e1 = get(bench, "latency", "1_threads", "end_to_end")
+    e2e4 = get(bench, "latency", "4_threads", "end_to_end")
+    if e2e1:
+        def t(e, size, key):
+            return fint(get(e, size, key, "median_ms"))
+        cpu = get(bench, "machine", "cpu")
+        lines += [
+            "",
+            f"**Speed**: time from photograph to full-resolution result, ONNX Runtime on {cpu} (median, ms).",
+            "",
+            "| Pipeline | 640×480, 1 thread | 640×480, 4 threads | 12 MP, 1 thread | 12 MP, 4 threads |",
+            "|---|---|---|---|---|",
+        ]
+        for name, key in (("pix2pix (thesis) + bicubic", "thesis pix2pix@256 + bicubic"),
+                          ("DeShade FP32", "proposed decoupled (fp32)"), ("DeShade INT8", "proposed decoupled (int8)")):
+            lines.append(f"| {name} | {t(e2e1, '640x480', key)} | {t(e2e4, '640x480', key)} | "
+                         f"{t(e2e1, '4000x3000 (12 MP)', key)} | {t(e2e4, '4000x3000 (12 MP)', key)} |")
+    text = "\n".join(lines)
+    path = os.path.join(ROOT, "README.md")
+    readme = open(path).read()
+    a, b = "<!-- results:start -->", "<!-- results:end -->"
+    if a in readme and b in readme:
+        readme = readme[: readme.index(a) + len(a)] + "\n" + text + "\n" + readme[readme.index(b):]
+        with open(path, "w") as fh:
+            fh.write(readme)
+        print("updated README.md results")
+
+
 def main():
     os.makedirs(GEN, exist_ok=True)
     os.makedirs(FIG, exist_ok=True)
@@ -750,6 +852,7 @@ def main():
     table_matte(cx)
     table_ablation(cx)
     table_speed(cx)
+    readme_results(cx, eq)
     fig_convergence()
     fig_efficiency(cx)
     if "--no-qualitative" not in sys.argv:

@@ -105,12 +105,14 @@ models \citep{isola2017pix2pix}---one for shadow removal, trained on ISTD
 \citep{wang2018stcgan}, and one for background removal---were served by a Flask
 server to a mobile application. That system worked, but it exposed three problems that
 are typical of GAN-based photo editors. First, cost: the pix2pix U-Net generator has
-54.4\,M parameters and needs 6.05~GMACs for a single $256\times256$ image, which makes
-CPU-only deployment slow and training without a GPU impractical. Second, resolution:
-the network produces a $256\times256$ image, so the output for a real photograph is an
-upsampled, blurry version of the input with every texture re-synthesised by the
-network. Third, evaluation: results were judged visually or with an online absolute-error
-tool, which does not allow comparison with the literature.
+\PixParams\,M parameters and needs \PixGMACs~GMACs for a single $256\times256$ image,
+which makes CPU-only deployment slow and training without a GPU impractical. Second,
+resolution: the network produces a $256\times256$ image, so the output for a real
+photograph is an upsampled, blurry version of the input with every texture
+re-synthesised by the network. Third, evaluation: the results were assessed mainly
+visually and with summary scores whose protocol was not documented, and the
+background-removal model was trained on images labelled by an online tool, which made a
+fair comparison with other methods impossible.
 
 In this work we redesign the system around a single question: \emph{how can the
 best result be obtained with the least processing effort?} Our answer rests on the
@@ -134,7 +136,8 @@ cost becomes independent of the photograph size.
 \item A reproducible evaluation under the standard protocols of ISTD
 \citep{wang2018stcgan} and DUTS \citep{wang2017duts}, including the thesis pix2pix
 baseline re-trained under the same CPU budget, an ablation study, and deployment
-benchmarks with ONNX Runtime \citep{onnxruntime} in FP32 and INT8.
+benchmarks with ONNX Runtime \citep{onnxruntime} in FP32 and INT8. All training runs
+fit on a four-core CPU without a GPU.
 \item An open-source web application and REST API that run the models on any CPU
 without a deep-learning framework.
 \end{enumerate}
@@ -229,8 +232,8 @@ of the network, so the model takes plain RGB values in $[0,1]$.
 its input bilinearly to the size of the corresponding skip feature, concatenates them,
 and applies two depthwise-separable convolutions (a $3\times3$ depthwise convolution
 followed by a $1\times1$ pointwise convolution, each with batch normalisation and ReLU)
-and an ECA channel-attention module \citep{wang2020eca}. The block widths are 96, 64,
-48, 32 and 24 channels. The last block uses as skip a 16-channel full-resolution stem
+and, except in the last block, an ECA channel-attention module \citep{wang2020eca}. The
+block widths are 96, 64, 48, 32 and 24 channels. The last block uses as skip a 16-channel full-resolution stem
 ($3\times3$ convolution of the input), which gives the decoder access to fine detail.
 ReLU rather than hard-swish is used in the decoder so that it quantises well to INT8.
 
@@ -287,32 +290,38 @@ The discriminator is a PatchGAN \citep{isola2017pix2pix} conditioned on the inpu
 ($3+3$ channels), with three stride-2 $4\times4$ convolutions (32, 64 and 128 channels),
 a $3\times3$ convolution and a $3\times3$ output layer, spectral normalisation
 \citep{miyato2018spectral} and the least-squares GAN loss \citep{mao2017lsgan}. It has
-0.32\,M parameters (pix2pix: 6.97\,M).
+\LiteDParams\,M parameters (pix2pix: \PixDParams\,M).
 
 For shadow removal, with ground truth $Y^\ast$ and mask $M$, the generator minimises
 \begin{equation}
-\mathcal{L}_G = \lambda_{\mathrm{rec}}\Big(\|\hat{Y}-Y^\ast\|_1 + \frac{\|M\odot(\hat{Y}-Y^\ast)\|_1}{\|M\|_1+1}\Big)
+\mathcal{L}_G = \lambda_{\mathrm{rec}}\Big(\overline{|\hat{Y}-Y^\ast|} + \frac{\sum M\odot|\hat{Y}-Y^\ast|}{\sum M+1}\Big)
 + \lambda_{\mathrm{mask}}\,\mathrm{BCE}(\sigma(m),M) + \lambda_{\mathrm{adv}}\,\mathbb{E}\big[(D(I,\hat{Y})-1)^2\big],
 \end{equation}
-with $\lambda_{\mathrm{rec}}=100$, $\lambda_{\mathrm{mask}}=10$ and
-$\lambda_{\mathrm{adv}}=1$; $\|\cdot\|_1$ denotes the mean absolute error. The second
-reconstruction term re-weights the shadow region, which covers only a small part of
-most images. For background removal the reconstruction term is
-$10\,(\mathrm{BCE}(\alpha,M)+\mathcal{L}_{\mathrm{IoU}}(\alpha,M)) + 10\,\|\alpha\odot I - M\odot I\|_1$,
-and the discriminator judges the composites $\alpha\odot I$.
+where the bar denotes the mean and the sums run over pixels and channels, with
+$\lambda_{\mathrm{rec}}=100$, $\lambda_{\mathrm{mask}}=10$ and $\lambda_{\mathrm{adv}}=1$.
+The second reconstruction term re-weights the shadow region, which covers only a small
+part of most images. For background removal the generator minimises
+$10\,(\mathrm{BCE}(\alpha,M)+\mathcal{L}_{\mathrm{IoU}}(\alpha,M)) + 10\,\overline{|\alpha\odot I - M\odot I|}$
+plus the adversarial term, where $\mathcal{L}_{\mathrm{IoU}}$ is the soft
+intersection-over-union loss and the discriminator judges the composites $\alpha\odot I$.
 
 \subsection{Two-mode training}
 
-Every iteration samples one of two modes with equal probability.
-\emph{Mode A} (protocol resolution) uses the whole training image resized to
-$256\times256$ with random resized cropping (80--100\,\% of the area) and horizontal
-flips; the maps are applied at the network resolution and the adversarial loss is
-active. \emph{Mode B} (decoupled resolution) takes a random high-resolution crop
-($384\times512$ for ISTD, $288\times288$ for DUTS), feeds the network a copy
-down-scaled by two, and transfers the maps to the crop with a differentiable PyTorch
-implementation of the fast guided filter before computing the loss. Mode B teaches the
-network to predict maps whose edges can be recovered from the guide, which is exactly
-the situation at inference.
+Every iteration samples one of two modes with equal probability; both use random
+horizontal flips. \emph{Mode A} (network resolution) trains at $256\times256$: an ISTD
+image resized to $256\times256$ is randomly cropped (80--100\,\% of each side) and
+resized back, and for DUTS, whose training images are stored at $320\times320$, a
+random $288\times288$ crop is resized to $256\times256$. The maps are applied at the
+network resolution and the adversarial loss is active. \emph{Mode B} (decoupled
+resolution) takes a random crop at full resolution ($384\times512$ from a
+$480\times640$ ISTD image, $288\times288$ for DUTS), feeds the network a copy
+down-scaled by about two ($192\times256$ and $160\times160$, multiples of 32), and
+transfers the maps to the crop with a differentiable PyTorch implementation of the fast
+guided filter before computing the loss; for background removal an auxiliary
+cross-entropy term (weight 0.5) also supervises the low-resolution matte. Mode B teaches
+the network to predict maps whose edges can be recovered from the guide, which is
+exactly the situation at inference. The adversarial loss is used in mode A only, where
+the discriminator always sees whole images at its training resolution.
 
 We use Adam \citep{kingma2015adam} ($\beta_1=0.5$, $\beta_2=0.999$), a learning rate of
 $2\times10^{-4}$ (half for the pre-trained encoder) with 200 warm-up iterations and
@@ -330,13 +339,18 @@ bfloat16 mixed precision on the CPU.
 scenes, split into 1,330 training and 540 test triplets. Following the literature we
 report the error in the CIELAB colour space in the shadow region (S), the non-shadow
 region (NS) and the whole image (All). Although the literature calls it RMSE, the
-standard evaluation code computes the mean absolute difference of the L, a and b
-channels; we follow this convention and average over all pixels of the test set. PSNR
+standard evaluation code computes, for every pixel, the sum of the absolute differences
+of the L, a and b values and averages it over the pixels of the region; we follow this
+convention and average over all pixels of the test set. PSNR
 and SSIM \citep{wang2004ssim} are computed in RGB. The \emph{protocol} setting resizes
 images to $256\times256$ (bicubic; masks bilinear and thresholded); the
 \emph{full-resolution} setting evaluates at $640\times480$. Our evaluation code
-reproduces the error of the unprocessed input reported in the literature
-(S/NS/All $=$ \IdS/\IdNS/\IdAll{} versus 32.10/7.09/10.88 in \citep{guo2023shadowformer}).
+reproduces the scores of the unprocessed input reported in the literature: S/NS/All
+$=$ \IdS/\IdNS/\IdAll{} versus 32.10/7.09/10.88 and PSNR \IdPSNR{} versus 20.56 at
+$256\times256$, and All \IdFullAll{} versus 11.35 and PSNR \IdFullPSNR{} versus 20.33
+at full resolution \citep{guo2023shadowformer}. SSIM implementations differ between
+papers (ours gives \IdSSIM{} for the input, against 0.893 reported), so SSIM values are
+compared only within our own experiments.
 
 \paragraph{DUTS.} For background removal we train on DUTS-TR (10,553 images) and test
 on DUTS-TE (5,019 images) \citep{wang2017duts}, the standard SOD benchmark, using the
@@ -347,15 +361,19 @@ mean E-measure $E_m$ \citep{fan2018emeasure}. The matte is predicted at
 $256\times256$ and guided-upsampled to the original image size.
 
 \paragraph{Thesis baseline.} We re-implemented the thesis pix2pix model in PyTorch,
-faithful to the original Keras code: a U-Net-256 generator, a $70\times70$ PatchGAN,
-batch normalisation in training mode and dropout active at inference, Adam with a
-learning rate of $10^{-4}$, batch size 1, and loss weights 1 (adversarial, binary
-cross-entropy) and 98 ($L_1$). Both models are trained on the same CPU with the same
+faithful to the original Keras code: a U-Net-256 generator; a PatchGAN discriminator
+with four stride-2 and two stride-1 $4\times4$ convolutions ($142\times142$ receptive
+field); batch normalisation in training mode and dropout active at inference, as in the
+Keras model; Adam with a learning rate of $10^{-4}$ and default momentum; batch size 1;
+and loss weights 1 (adversarial, binary cross-entropy) and 98 ($L_1$), as in the
+thesis. Both models are trained on the same CPU with the same
 number of threads. We save pix2pix snapshots every 3,000 iterations to compare at equal
 training time and to follow its convergence.
 
-\paragraph{Hardware.} All training and timing used \CPUName{} (4 logical cores); each
-training run used 2 threads, and no GPU was used at any stage.
+\paragraph{Hardware.} All experiments ran on a cloud virtual machine with four vCPUs
+(\CPUName) and 16\,GB of memory; no GPU was used at any stage. Two training runs shared
+the machine, each with two threads, and latency was measured on the otherwise idle
+machine.
 
 \subsection{Comparison with the thesis baseline}
 
@@ -381,6 +399,17 @@ slightly between papers, so differences of a few tenths should not be over-inter
 \SotaSentence
 
 \input{generated/table_sota}
+
+\begin{figure}[t]
+\centering
+\figfile[width=\linewidth]{efficiency.pdf}
+\caption{ISTD whole-image error against model size (left) and computation (right),
+$256\times256$ setting. Grey: published methods (errors and parameters from
+\citet{guo2023shadowformer}, LAB-Net from \citet{yang2022labnet}; GFLOPs as reported by
+\citet{yang2022labnet}, available for six methods). Coloured: the models trained in this
+work on a CPU (GFLOPs $=2\times$ MACs).}
+\label{fig:efficiency}
+\end{figure}
 
 \subsection{Full-resolution shadow removal}
 
@@ -456,8 +485,7 @@ The browser interface (English and Arabic, right-to-left aware) provides drag-an
 upload, a before/after comparison slider, background replacement, brightness, contrast
 and saturation adjustments and download. The server runs the network once per image;
 background changes and adjustments are applied in the browser, so they are
-instantaneous and cost no server time. Uploaded images are processed in memory and are
-not stored. Large photographs are processed at full resolution up to 16 megapixels.
+instantaneous and cost no server time. Uploaded images are discarded after processing. Large photographs are processed at full resolution up to 16 megapixels.
 
 % =====================================================================
 \section{Conclusion}\label{sec:conclusion}
@@ -489,6 +517,12 @@ web application are available at \url{https://github.com/ileaderx/background_rem
 \paragraph{Author contributions.} W. Al Borom: conceptualisation, software,
 experiments, writing. X. Chen: supervision, writing (review and editing).
 [To be confirmed by the authors.]
+
+\paragraph{Ethics approval.} Not applicable.
+
+\paragraph{Use of generative AI.} [To be completed by the authors according to the
+journal's policy: state which AI tools assisted with the code and the manuscript text,
+and that the authors checked all content and take full responsibility for it.]
 
 \paragraph{Acknowledgements.} This article extends the master's thesis of the first
 author \citep{alborom2024thesis}.
