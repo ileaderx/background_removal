@@ -1,0 +1,7 @@
+# Web app and command-line inference (no PyTorch needed)
+numpy>=1.26
+pillow>=10.0
+onnxruntime>=1.18
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9

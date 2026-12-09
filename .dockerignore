@@ -1,0 +1,9 @@
+.git
+runs
+results
+paper
+legacy
+tests
+notebooks
+**/__pycache__
+*.pt

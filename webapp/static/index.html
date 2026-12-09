@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeShade — shadow and background removal</title>
+  <meta name="description" content="Remove shadows and backgrounds from photos with a lightweight GAN that runs on any CPU.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='16' r='11' fill='%232563eb'/%3E%3Ccircle cx='19' cy='16' r='11' fill='%2393c5fd' fill-opacity='.8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <span class="name ltr">DeShade</span>
+    </div>
+    <p class="tagline" data-i18n="tagline"></p>
+    <button id="lang" class="ghost lang" type="button"></button>
+  </header>
+
+  <main class="layout">
+    <aside class="panel" aria-label="Controls">
+      <section>
+        <h2 data-i18n="tool"></h2>
+        <div class="seg" role="tablist">
+          <button type="button" role="tab" data-tool="shadow" aria-selected="true" data-i18n="shadow"></button>
+          <button type="button" role="tab" data-tool="background" aria-selected="false" data-i18n="background"></button>
+        </div>
+      </section>
+
+      <section id="shadow-options">
+        <label class="check"><input type="checkbox" id="showmask"> <span data-i18n="showMask"></span></label>
+      </section>
+
+      <section id="bg-options" hidden>
+        <h2 data-i18n="newBg"></h2>
+        <div class="chips" role="radiogroup">
+          <label><input type="radio" name="bgmode" value="transparent" checked><span data-i18n="transparent"></span></label>
+          <label><input type="radio" name="bgmode" value="color"><span data-i18n="color"></span></label>
+          <label><input type="radio" name="bgmode" value="blur"><span data-i18n="blur"></span></label>
+          <label><input type="radio" name="bgmode" value="image"><span data-i18n="image"></span></label>
+        </div>
+        <div class="opt" data-for="color" hidden>
+          <input type="color" id="bgcolor" value="#ffffff" aria-label="Color">
+          <div class="swatches">
+            <button type="button" style="--c:#ffffff" data-color="#ffffff" aria-label="#ffffff"></button>
+            <button type="button" style="--c:#000000" data-color="#000000" aria-label="#000000"></button>
+            <button type="button" style="--c:#e5e7eb" data-color="#e5e7eb" aria-label="#e5e7eb"></button>
+            <button type="button" style="--c:#2563eb" data-color="#2563eb" aria-label="#2563eb"></button>
+            <button type="button" style="--c:#dc2626" data-color="#dc2626" aria-label="#dc2626"></button>
+            <button type="button" style="--c:#16a34a" data-color="#16a34a" aria-label="#16a34a"></button>
+          </div>
+        </div>
+        <div class="opt" data-for="blur" hidden>
+          <label class="slider"><span data-i18n="blurAmount"></span><input type="range" id="blur" min="2" max="40" value="12"><output for="blur" class="ltr"></output></label>
+        </div>
+        <div class="opt" data-for="image" hidden>
+          <label class="filebtn"><input type="file" id="bgfile" accept="image/*"><span data-i18n="chooseBg"></span></label>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="adjust"></h2>
+        <label class="slider"><span data-i18n="brightness"></span><input type="range" id="brightness" min="50" max="150" value="100"><output for="brightness" class="ltr"></output></label>
+        <label class="slider"><span data-i18n="contrast"></span><input type="range" id="contrast" min="50" max="150" value="100"><output for="contrast" class="ltr"></output></label>
+        <label class="slider"><span data-i18n="saturation"></span><input type="range" id="saturation" min="0" max="200" value="100"><output for="saturation" class="ltr"></output></label>
+        <button type="button" id="reset" class="ghost small" data-i18n="reset"></button>
+      </section>
+
+      <section>
+        <h2 data-i18n="export"></h2>
+        <div class="row">
+          <select id="fmt" aria-label="Format">
+            <option value="png">PNG</option>
+            <option value="jpeg">JPEG</option>
+          </select>
+          <button type="button" id="download" class="primary" disabled data-i18n="download"></button>
+        </div>
+      </section>
+
+      <p class="note" data-i18n="privacy"></p>
+    </aside>
+
+    <section class="viewer">
+      <div id="drop" class="drop" tabindex="0">
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="drop-inner">
+          <div class="drop-icon" aria-hidden="true"></div>
+          <p><span data-i18n="drop"></span></p>
+          <button type="button" class="primary" id="pick" data-i18n="choose"></button>
+          <p class="hint" data-i18n="formats"></p>
+        </div>
+      </div>
+
+      <div id="stage" class="stage" hidden>
+        <div class="frame">
+          <div class="compare" id="compare">
+            <canvas id="out"></canvas>
+            <img id="before" alt="" draggable="false">
+            <div class="divider" id="divider" aria-hidden="true"><span></span></div>
+            <span class="tag tag-before" data-i18n="before"></span>
+            <span class="tag tag-after" data-i18n="after"></span>
+            <div class="busy" id="busy" hidden><div class="spinner"></div><span data-i18n="processing"></span></div>
+          </div>
+        </div>
+        <input type="range" id="pos" min="0" max="100" value="50" aria-label="Compare">
+        <div class="bar">
+          <span id="status" role="status" aria-live="polite"></span>
+          <button type="button" id="another" class="ghost small" data-i18n="another"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span data-i18n="footer"></span>
+    <a href="/docs" class="ltr">API</a>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
