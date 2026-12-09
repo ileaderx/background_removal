@@ -447,7 +447,16 @@ The published methods in the lower part of the table remain more accurate at thi
 
 \subsection{Background removal}
 
-Table~\ref{tab:matte} reports DUTS-TE results. \MatteSentence
+Table~\ref{tab:matte} reports DUTS-TE results. With guided upsampling the proposed matte model
+(\MatteParams\,M parameters) reaches a maximum F-measure of \MatteMaxF{}, an MAE of \MatteMAE{} and an
+S-measure of \MatteSm{}. It is less accurate than BASNet and U$^2$-Net, whose model files are
+\BasnetSizeRatio{} and \UtwoSizeRatio{} times larger. Compared with the small U$^2$-Net$^\dagger$, it has
+a lower F-measure (\MatteMaxF{} versus 0.852) and weighted F-measure, the same MAE and a higher
+S-measure; its INT8 version (\OnnxMatteIntMB~MB, maximum F-measure \IntMatteMaxF{}) is smaller than
+U$^2$-Net$^\dagger$ (4.7~MB). Unlike shadow removal, background removal does not benefit measurably
+from the guided filter on this benchmark: bilinear upsampling of the matte gives practically the same
+scores (maximum F-measure \MatteBilMaxF{}, MAE \MatteBilMAE{}, S-measure \MatteBilSm{}). As for shadow
+removal, the published models were trained on GPUs, ours for two hours on two CPU threads.
 
 \input{generated/table_matte}
 

@@ -253,8 +253,17 @@ def numbers(cx):
     m["MatteMAE"] = f(get(mg, "MAE"), 3)
     m["MatteSm"] = f(get(mg, "Sm"), 3)
     m["MatteWF"] = f(get(mg, "wF"), 3)
+    m["MatteMeanF"] = f(get(mg, "meanF"), 3)
+    mb_ = get(matte, "results", "bilinear")
+    m["MatteBilMaxF"] = f(get(mb_, "maxF"), 3)
+    m["MatteBilMAE"] = f(get(mb_, "MAE"), 3)
+    m["MatteBilSm"] = f(get(mb_, "Sm"), 3)
+    m["MatteParams"] = f(cx["lite_matte"]["params_M"], 2)
     m["OnnxShadowMB"] = f(get(onnx_s, "bytes") / 2**20, 1) if onnx_s else "--"
     m["OnnxMatteMB"] = f(get(onnx_m, "bytes") / 2**20, 1) if onnx_m else "--"
+    matte_mb = get(onnx_m, "bytes") / 2**20 if onnx_m else None
+    m["BasnetSizeRatio"] = f(PUBLISHED_DUTS[0][2] / matte_mb, 0) if matte_mb else "--"
+    m["UtwoSizeRatio"] = f(PUBLISHED_DUTS[1][2] / matte_mb, 0) if matte_mb else "--"
     # accuracy of the deployed ONNX models (FP32 and dynamically quantised INT8)
     onnx_s8, onnx_m8 = load("onnx_shadow_int8.json"), load("onnx_matte_int8.json")
     m["OnnxShadowIntMB"] = f(get(onnx_s8, "bytes") / 2**20, 1) if onnx_s8 else "--"
@@ -462,16 +471,16 @@ def table_matte(cx):
     for name, cite, size, mf, mae, wf, sm in PUBLISHED_DUTS:
         out.append(f"{name} \\citep{{{cite}}} & {f(size, 1)} & {f(mf, 3)} & {f(mae, 3)} & {f(wf, 3)} & {f(sm, 3)} & -- \\\\")
     out.append("\\midrule")
+    out.append(ours("Proposed, guided upsampling", mb, get(matte, "results", "guided")))
     out.append(ours("Proposed, bilinear upsampling", mb, get(matte, "results", "bilinear")))
-    out.append(ours("Proposed, guided upsampling", mb, get(matte, "results", "guided"), emph=True))
     out.append(ours("Proposed, guided (ONNX FP32, deployed)", mb, get(onnx, "results", "guided")))
     out.append(ours("Proposed, guided (ONNX INT8)", mb8, get(onnx8, "results", "guided")))
     body = "\n".join(out)
     write("table_matte.tex", rf"""\begin{{table}}[t]
 \centering
 \caption{{Background removal on DUTS-TE (5,019 images). The alpha matte is predicted at $256\times256$ and
-upsampled to the original image size. Published results are from \citet{{qin2020u2net}} (Table~3); model
-sizes are FP32 file sizes. $F^{{\max}}_\beta$: maximum F-measure; $F^w_\beta$: weighted F-measure; $S_m$:
+upsampled to the original image size. Published results are from \citet{{qin2020u2net}} (Table~3); sizes
+are model file sizes (FP32 except for the INT8 row). $F^{{\max}}_\beta$: maximum F-measure; $F^w_\beta$: weighted F-measure; $S_m$:
 S-measure; $E_m$: mean E-measure.}}
 \label{{tab:matte}}
 \small
