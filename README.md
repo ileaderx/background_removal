@@ -1,7 +1,7 @@
 # DeShade: lightweight GAN-based shadow and background removal
 
 DeShade removes **shadows** and **backgrounds** from photographs at their full resolution, on an
-ordinary CPU, in a fraction of a second. It is the published version of the master's thesis
+ordinary CPU, in a fraction of a second. It extends the master's thesis
 *GAN-Based Image Shadow and Background Removal Technique Research and Application* (Ward Al Borom,
 Zhejiang Normal University, 2024). The thesis used pix2pix with a React Native app; this repository
 redesigns the model for accuracy per unit of computation and serves it as a web application.

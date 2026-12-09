@@ -73,8 +73,8 @@ relighting model for shadow removal and an alpha matte for background removal.
 Because these maps are smooth, the network runs at a fixed resolution of about
 256 pixels and the maps are transferred to the full resolution of the photograph
 with the fast guided filter, so that the network cost is the same for a thumbnail
-and for a 12-megapixel image. A two-mode training scheme makes the maps robust to
-this resolution decoupling. With \LiteParams\,M parameters and \LiteGMACs{}~GMACs,
+and for a 12-megapixel image; this guided upsampling is also more accurate than
+upsampling the output or running the network at full resolution. With \LiteParams\,M parameters and \LiteGMACs{}~GMACs,
 the generator is \ParamRatio{} times smaller and \MacRatio{} times cheaper than the
 pix2pix generator it replaces. Trained for two hours on two CPU threads, without a GPU,
 it reduces the shadow-region error on ISTD from \PixEqS{} (pix2pix trained with
@@ -130,9 +130,10 @@ for shadow removal and an \emph{alpha matte} for background removal. It has
 \LiteParams{}\,M parameters and \LiteGMACs{}~GMACs at $256\times256$, \ParamRatio{}$\times$
 fewer parameters and \MacRatio{}$\times$ fewer operations than the pix2pix generator.
 \item \emph{Resolution-decoupled} inference with the fast guided filter
-\citep{he2015fast}, and a two-mode training scheme that back-propagates through a
-differentiable guided filter so that the predicted maps survive upsampling. The network
-cost becomes independent of the photograph size.
+\citep{he2015fast}: the network cost becomes independent of the photograph size, and the
+result is more accurate than with bicubic upsampling or with the network run at full
+resolution. A second training mode back-propagates through a differentiable version of the
+filter.
 \item A reproducible evaluation under the standard protocols of ISTD
 \citep{wang2018stcgan} and DUTS \citep{wang2017duts}, including the thesis pix2pix
 baseline re-trained under the same CPU budget, an ablation study, and deployment
@@ -318,9 +319,10 @@ $480\times640$ ISTD image, $288\times288$ for DUTS), feeds the network a copy
 down-scaled by about two ($192\times256$ and $160\times160$, multiples of 32), and
 transfers the maps to the crop with a differentiable PyTorch implementation of the fast
 guided filter before computing the loss; for background removal an auxiliary
-cross-entropy term (weight 0.5) also supervises the low-resolution matte. Mode B teaches
-the network to predict maps whose edges can be recovered from the guide, which is
-exactly the situation at inference. The adversarial loss is used in mode A only, where
+cross-entropy term (weight 0.5) also supervises the low-resolution matte. Mode B is meant
+to teach the network to predict maps whose edges can be recovered from the guide, which is
+exactly the situation at inference; Section~\ref{sec:ablation} measures its effect. The
+adversarial loss is used in mode A only, where
 the discriminator always sees whole images at its training resolution.
 
 We use Adam \citep{kingma2015adam} ($\beta_1=0.5$, $\beta_2=0.999$), a learning rate of
@@ -475,11 +477,28 @@ removal, the published models were trained on GPUs, ours for two hours on two CP
 
 \input{generated/table_matte}
 
-\subsection{Ablation study}
+\subsection{Ablation study}\label{sec:ablation}
 
 To isolate the design choices we trained shortened versions (2,000 iterations,
 \AblMinMinutes--\AblMaxMinutes{}~minutes each on two threads) of the full model and of six variants
-(Table~\ref{tab:ablation}). \AblationSentence
+(Table~\ref{tab:ablation}). Predicting relighting maps instead of pixels is the most important
+choice: with the same network and schedule, direct RGB prediction (a sigmoid output, as in pix2pix,
+upsampled bilinearly at full resolution) has a whole-image error of \AblRgbAll{} against \AblFullAll{},
+worse than the unprocessed input. In 2,000 iterations it does not even learn to reproduce the
+non-shadow region (NS \AblRgbNS{}), whereas the zero-initialised relighting maps start from the
+identity. ImageNet pre-training is the second most important choice (All \AblNoPreAll{} without it).
+The MobileNetV3-Small encoder, with \LiteSmallParams\,M parameters and \LiteSmallGMACs~GMACs, raises the
+error to \AblSmallAll{}; it is an option when computation matters more than accuracy. The other
+components change the errors by a few tenths at most, and differences of this size between single
+short runs may be due to chance, so these experiments do not establish their effect. The second
+training mode lowers the shadow-region error at full resolution (\AblFullFrS{} against
+\AblNoModeBFrS{} without it) but not the whole-image error (\AblFullFrAll{} against
+\AblNoModeBFrAll{}). Without the adversarial loss, the shadow-region error is slightly lower
+(\AblNoAdvS{} against \AblFullS{}) and the non-shadow error slightly higher (\AblNoAdvNS{} against
+\AblFullNS{}); this is consistent with the perception--distortion trade-off \citep{blau2018perception},
+since an adversarial loss targets the realism of the output, which pixel errors do not measure.
+%ECA%
+Neither the adversarial loss nor the second training mode adds any cost at inference.
 
 \input{generated/table_ablation}
 
@@ -561,10 +580,12 @@ first downscaled to 16 megapixels. Figure~\ref{fig:webapp} shows the interface.
 We redesigned a pix2pix-based shadow and background removal system for accuracy per
 unit of computation. Predicting compact relighting and opacity maps instead of pixels,
 using a pre-trained mobile encoder, and decoupling the network resolution from the
-output resolution with a guided filter that is also part of training, gave a generator
-that is \ParamRatio{} times smaller and \MacRatio{} times cheaper than pix2pix, is more
-accurate when both are trained with the same CPU budget, and delivers
-full-resolution results in real time on a CPU. Future work includes training on larger
+output resolution with a guided filter gave a generator that is \ParamRatio{} times smaller
+and \MacRatio{} times cheaper than pix2pix, is more accurate when both are trained with the
+same CPU budget, and %SPEED%. The ablation study attributes most of the gain to the map-based
+output and to the pre-trained encoder; the effects of the adversarial loss, of the second
+training mode and of the attention module were too small to be established with our short
+training runs. Future work includes training on larger
 and more diverse shadow datasets, soft-shadow and portrait-matting data, and
 quantisation-aware training for mobile deployment.
 

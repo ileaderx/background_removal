@@ -1,0 +1,68 @@
+{
+  "task": "shadow",
+  "ckpt": "runs/abl_no_adv/final.pt",
+  "identity": false,
+  "results": {
+    "protocol": {
+      "RMSE_S_PI": 10.600783523473037,
+      "RMSE_S_PP": 10.260008210402201,
+      "RMSE_NS_PI": 6.18903628019269,
+      "RMSE_NS_PP": 6.117667484458573,
+      "RMSE_All_PI": 6.771252694412344,
+      "RMSE_All_PP": 6.771252694412347,
+      "PSNR": 26.470483138675462,
+      "SSIM": 0.9094360602070822,
+      "n": 540
+    },
+    "decoupled": {
+      "RMSE_S_PI": 11.090241427842722,
+      "RMSE_S_PP": 10.76404806663855,
+      "RMSE_NS_PI": 6.666106437084598,
+      "RMSE_NS_PP": 6.601942629725853,
+      "RMSE_All_PI": 7.258582379551077,
+      "RMSE_All_PP": 7.258582379551077,
+      "PSNR": 25.889069313540084,
+      "SSIM": 0.9052159787548474,
+      "n": 540
+    }
+  },
+  "eval_ms_per_img": {
+    "protocol": 61.86354601824725,
+    "decoupled": 75.29632824438589
+  },
+  "train_args": {
+    "task": "shadow",
+    "model": "lite",
+    "size": "large",
+    "out": "runs/abl_no_adv",
+    "iters": 2000,
+    "minutes": 0.0,
+    "stop_at": 0,
+    "pause_at": 0,
+    "bs": 8,
+    "lr": 0.0002,
+    "lr_enc_mult": 0.5,
+    "modeB_prob": 0.5,
+    "no_adv": true,
+    "no_mask": false,
+    "output": "relight",
+    "no_pretrained": false,
+    "no_attention": false,
+    "lambda_rec": 100.0,
+    "lambda_mask": 10.0,
+    "lambda_adv": 1.0,
+    "gf_radius": 2,
+    "gf_eps": 0.001,
+    "no_bf16": false,
+    "device": "cpu",
+    "threads": 2,
+    "seed": 0,
+    "ckpt_every": 250,
+    "snapshot_every": 0,
+    "log_every": 25
+  },
+  "meta": {
+    "iters": 2000,
+    "train_minutes": 44.73698641856512
+  }
+}
