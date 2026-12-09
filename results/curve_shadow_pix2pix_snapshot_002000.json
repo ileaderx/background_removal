@@ -1,0 +1,56 @@
+{
+  "task": "shadow",
+  "ckpt": "runs/shadow_pix2pix/snapshot_002000.pt",
+  "identity": false,
+  "results": {
+    "protocol": {
+      "RMSE_S_PI": 21.486546315105183,
+      "RMSE_S_PP": 19.119321298048934,
+      "RMSE_NS_PI": 10.234212873920857,
+      "RMSE_NS_PP": 10.281755342984907,
+      "RMSE_All_PI": 11.676160772756726,
+      "RMSE_All_PP": 11.676160772756736,
+      "PSNR": 23.91554117844314,
+      "SSIM": 0.7528297759137049,
+      "n": 540
+    }
+  },
+  "eval_ms_per_img": {
+    "protocol": 143.7647506042763
+  },
+  "train_args": {
+    "task": "shadow",
+    "model": "pix2pix",
+    "size": "large",
+    "out": "runs/shadow_pix2pix",
+    "iters": 14000,
+    "minutes": 0.0,
+    "stop_at": 0,
+    "pause_at": 7000,
+    "bs": 1,
+    "lr": 0.0001,
+    "lr_enc_mult": 0.5,
+    "modeB_prob": 0.0,
+    "no_adv": false,
+    "no_mask": false,
+    "output": "relight",
+    "no_pretrained": false,
+    "no_attention": false,
+    "lambda_rec": 98.0,
+    "lambda_mask": 10.0,
+    "lambda_adv": 1.0,
+    "gf_radius": 2,
+    "gf_eps": 0.001,
+    "no_bf16": false,
+    "device": "cpu",
+    "threads": 2,
+    "seed": 0,
+    "ckpt_every": 250,
+    "snapshot_every": 2000,
+    "log_every": 25
+  },
+  "meta": {
+    "iters": 2000,
+    "train_minutes": 22.319063762823742
+  }
+}
