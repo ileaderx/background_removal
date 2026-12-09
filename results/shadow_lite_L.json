@@ -1,0 +1,91 @@
+{
+  "task": "shadow",
+  "ckpt": "runs/shadow_lite_L/final.pt",
+  "identity": false,
+  "results": {
+    "protocol": {
+      "RMSE_S_PI": 10.259399999455876,
+      "RMSE_S_PP": 9.982839678337868,
+      "RMSE_NS_PI": 5.714121051457114,
+      "RMSE_NS_PP": 5.696461990864348,
+      "RMSE_All_PI": 6.372773585239618,
+      "RMSE_All_PP": 6.372773585239613,
+      "PSNR": 27.22071400019991,
+      "SSIM": 0.9225546623821148,
+      "n": 540
+    },
+    "decoupled": {
+      "RMSE_S_PI": 10.617425381364166,
+      "RMSE_S_PP": 10.414506051010056,
+      "RMSE_NS_PI": 6.1053733136459725,
+      "RMSE_NS_PP": 6.09839588171936,
+      "RMSE_All_PI": 6.77933238002283,
+      "RMSE_All_PP": 6.779332380022825,
+      "PSNR": 26.65905073571436,
+      "SSIM": 0.9075134635215337,
+      "n": 540
+    },
+    "direct": {
+      "RMSE_S_PI": 11.181650443851147,
+      "RMSE_S_PP": 11.077078657556976,
+      "RMSE_NS_PI": 6.6236910225375745,
+      "RMSE_NS_PP": 6.59213889730238,
+      "RMSE_All_PI": 7.2997110063692014,
+      "RMSE_All_PP": 7.299711006369201,
+      "PSNR": 25.698420186649194,
+      "SSIM": 0.9000896659552874,
+      "n": 540
+    },
+    "bicubic": {
+      "RMSE_S_PI": 11.141778924548381,
+      "RMSE_S_PP": 10.967425339926546,
+      "RMSE_NS_PI": 6.986704992496245,
+      "RMSE_NS_PP": 6.979503200563997,
+      "RMSE_All_PI": 7.608662705436112,
+      "RMSE_All_PP": 7.608662705436112,
+      "PSNR": 24.760057021371598,
+      "SSIM": 0.7268270207244336,
+      "n": 540
+    }
+  },
+  "eval_ms_per_img": {
+    "protocol": 89.33862315283882,
+    "decoupled": 98.61685346674035,
+    "direct": 501.73188845316577,
+    "bicubic": 81.51701026492648
+  },
+  "train_args": {
+    "task": "shadow",
+    "model": "lite",
+    "size": "large",
+    "out": "runs/shadow_lite_L",
+    "iters": 6500,
+    "minutes": 0.0,
+    "stop_at": 5250,
+    "bs": 8,
+    "lr": 0.0002,
+    "lr_enc_mult": 0.5,
+    "modeB_prob": 0.5,
+    "no_adv": false,
+    "no_mask": false,
+    "output": "relight",
+    "no_pretrained": false,
+    "no_attention": false,
+    "lambda_rec": 100.0,
+    "lambda_mask": 10.0,
+    "lambda_adv": 1.0,
+    "gf_radius": 2,
+    "gf_eps": 0.001,
+    "no_bf16": false,
+    "device": "cpu",
+    "threads": 2,
+    "seed": 0,
+    "ckpt_every": 250,
+    "snapshot_every": 0,
+    "log_every": 25
+  },
+  "meta": {
+    "iters": 5250,
+    "train_minutes": 117.47867013216019
+  }
+}

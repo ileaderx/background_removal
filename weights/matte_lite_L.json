@@ -1,0 +1,48 @@
+{
+  "ckpt": "runs/matte_lite_L/final.pt",
+  "task": "matte",
+  "size": "large",
+  "exporter": "dynamo",
+  "fp32": {
+    "file": "weights/matte_lite_L.onnx",
+    "bytes": 12013379,
+    "vs_torch": {
+      "random_inputs_max_abs_diff": {
+        "256x256": 4.678964614868164e-06,
+        "192x256": 5.841255187988281e-06,
+        "480x640": 8.255243301391602e-06,
+        "96x160": 2.1904706954956055e-06
+      },
+      "natural_images": {
+        "mean_abs_diff_per_channel": [
+          1.361395334242843e-07
+        ],
+        "max_abs_diff": 8.857250213623047e-05
+      }
+    }
+  },
+  "int8": {
+    "file": "weights/matte_lite_L.int8.onnx",
+    "bytes": 3365462,
+    "calibration_images": 64,
+    "calibration": "minmax",
+    "float_nodes": [
+      "node_conv2d_82"
+    ],
+    "vs_torch": {
+      "random_inputs_max_abs_diff": {
+        "256x256": 0.4283067584037781,
+        "192x256": 0.28736412525177,
+        "480x640": 0.7970163226127625,
+        "96x160": 0.19781504571437836
+      },
+      "natural_images": {
+        "mean_abs_diff_per_channel": [
+          0.01676100306212902
+        ],
+        "max_abs_diff": 0.9512176513671875
+      }
+    }
+  },
+  "seconds": 45.48610019683838
+}

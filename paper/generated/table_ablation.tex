@@ -3,24 +3,24 @@
 \caption{Ablation study on ISTD. Every variant is trained with the same short schedule (2,000 iterations,
 batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline.
 The MobileNetV3-Small variant needs 0.25~GMACs at $256\times256$; all other
-variants need 0.59~GMACs.}
+variants need 0.59~GMACs. Lower is better; the best value of each column is in bold.}
 \label{tab:ablation}
 \small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrrrrrr}
+\begin{tabular}{lrrrrrrr}
 \toprule
-& & & \multicolumn{3}{c}{$256\times256$ protocol} & \multicolumn{3}{c}{full resolution} \\
-\cmidrule(lr){4-6}\cmidrule(lr){7-9}
-Variant & Params (M) & Train (min) & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ \\
+& & \multicolumn{3}{c}{$256\times256$ protocol} & \multicolumn{3}{c}{full resolution} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Variant & Params (M) & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ \\
 \midrule
-Full model & 2.89 & -- & -- & -- & -- & -- & -- & -- \\
+Full model & 2.89 & -- & -- & -- & -- & -- & -- \\
 \midrule
-w/o ImageNet pre-training & 2.89 & -- & -- & -- & -- & -- & -- & -- \\
-RGB output instead of maps & 2.89 & -- & -- & -- & -- & -- & -- & -- \\
-w/o adversarial loss & 2.89 & -- & -- & -- & -- & -- & -- & -- \\
-w/o mode B (single resolution) & 2.89 & -- & -- & -- & -- & -- & -- & -- \\
-w/o ECA attention & 2.89 & -- & -- & -- & -- & -- & -- & -- \\
-MobileNetV3-Small encoder & 0.90 & -- & -- & -- & -- & -- & -- & -- \\
+w/o ImageNet pre-training & 2.89 & -- & -- & -- & -- & -- & -- \\
+RGB output instead of maps & 2.89 & -- & -- & -- & -- & -- & -- \\
+w/o adversarial loss & 2.89 & -- & -- & -- & -- & -- & -- \\
+w/o mode B (single resolution) & 2.89 & -- & -- & -- & -- & -- & -- \\
+w/o ECA attention & 2.89 & -- & -- & -- & -- & -- & -- \\
+MobileNetV3-Small encoder & 0.90 & -- & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}

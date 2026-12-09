@@ -29,13 +29,14 @@ full protocol and the comparison with published methods.
 
 <!-- results:start -->
 **Shadow removal**, ISTD test set (540 images, 256×256 protocol). S, NS, All: Lab error in the shadow,
-non-shadow and whole image (lower is better). Both models trained on the same CPU (2 threads) for the same time.
+non-shadow and whole image (lower is better). Both models were trained on the same CPU (2 threads) with the same
+budget: run side by side, the pix2pix iterations take as long as those of DeShade (see the paper, Section 4.1).
 
 | Model | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |
 |---|---|---|---|---|---|---|
 | Input image (no processing) |  | 32.75 | 6.84 | 10.93 | 20.56 | 0.904 |
-| pix2pix (thesis), same training time |  | -- | -- | -- | -- | -- |
-| **DeShade** |  | -- | -- | -- | -- | -- |
+| pix2pix (thesis), same budget |  | -- | -- | -- | -- | -- |
+| **DeShade** | 5,250 it, 117 min | 9.98 | 5.70 | 6.37 | 27.22 | 0.923 |
 
 **Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps
 to the original pixels.
@@ -44,7 +45,7 @@ to the original pixels.
 |---|---|---|---|---|---|---|
 | Input image (no processing) |  | 32.93 | 7.28 | 11.33 | 20.33 | 0.884 |
 | pix2pix (thesis) + bicubic upsampling |  | -- | -- | -- | -- | -- |
-| **DeShade**, deployed ONNX model |  | -- | -- | -- | -- | -- |
+| **DeShade**, deployed ONNX model | 5,250 it, 117 min | 10.41 | 6.10 | 6.78 | 26.67 | 0.908 |
 
 **Background removal**, DUTS-TE (5,019 images), matte upsampled to the original size.
 
@@ -65,6 +66,10 @@ Open <http://localhost:8000>. The interface is available in English and Arabic. 
 removal, background removal (transparent, colour, blurred or custom background), a before/after
 slider, brightness/contrast/saturation adjustments and download. Uploaded images are discarded
 after processing.
+
+| Shadow removal (ISTD test image) | Background removal, Arabic interface (DUTS-TE image) |
+|---|---|
+| ![Shadow removal in the web application](docs/webapp_shadow_en.jpg) | ![Background removal in the Arabic interface](docs/webapp_background_ar.jpg) |
 
 With Docker:
 

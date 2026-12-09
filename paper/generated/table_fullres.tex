@@ -13,11 +13,11 @@ Setting & GMACs & S$\downarrow$ & NS$\downarrow$ & All$\downarrow$ & PSNR$\uparr
 Input image & -- & 32.93 & 7.28 & 11.33 & 20.33 & 0.884 \\
 \midrule
 pix2pix (thesis), $256^2$ + bicubic & 6.05 & -- & -- & -- & -- & -- \\
-Proposed, $256^2$ + bicubic & 0.59 & -- & -- & -- & -- & -- \\
-Proposed, direct ($640\times480$) & 2.74 & -- & -- & -- & -- & -- \\
-Proposed, decoupled (PyTorch) & 0.44 & -- & -- & -- & -- & -- \\
-Proposed, decoupled (ONNX FP32, deployed) & 0.44 & -- & -- & -- & -- & -- \\
-Proposed, decoupled (ONNX INT8) & 0.44 & -- & -- & -- & -- & -- \\
+Proposed, $256^2$ + bicubic & 0.59 & 10.97 & 6.98 & 7.61 & 24.76 & 0.727 \\
+Proposed, direct ($640\times480$) & 2.74 & 11.08 & 6.59 & 7.30 & 25.70 & 0.900 \\
+Proposed, decoupled (PyTorch) & 0.44 & 10.41 & 6.10 & 6.78 & 26.66 & 0.908 \\
+Proposed, decoupled (ONNX FP32, deployed) & 0.44 & \textbf{10.41} & \textbf{6.10} & \textbf{6.78} & \textbf{26.67} & \textbf{0.908} \\
+Proposed, decoupled (ONNX INT8) & 0.44 & 10.61 & 6.56 & 7.20 & 26.28 & 0.904 \\
 \midrule
 \multicolumn{7}{l}{\textit{Published, original resolution \citep{guo2023shadowformer}}} \\
 Input image (reported) & -- & 33.23 & 7.25 & 11.35 & 20.33 & -- \\

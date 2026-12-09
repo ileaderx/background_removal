@@ -74,9 +74,9 @@ Because these maps are smooth, the network runs at a fixed resolution of about
 256 pixels and the maps are transferred to the full resolution of the photograph
 with the fast guided filter, so that the network cost is the same for a thumbnail
 and for a 12-megapixel image. A two-mode training scheme makes the maps robust to
-this resolution decoupling. With \LiteParams{}M parameters and \LiteGMACs{}~GMACs,
+this resolution decoupling. With \LiteParams\,M parameters and \LiteGMACs{}~GMACs,
 the generator is \ParamRatio{} times smaller and \MacRatio{} times cheaper than the
-pix2pix generator it replaces. Trained for \LiteTrainHours{}~hours on a 4-core CPU,
+pix2pix generator it replaces. Trained for two hours on two CPU threads, without a GPU,
 it reduces the shadow-region error on ISTD from \PixEqS{} (pix2pix trained with
 the same budget) to \LiteS{} and the whole-image error from \PixEqAll{} to
 \LiteAll{}, and reaches a maximum F-measure of \MatteMaxF{} on DUTS-TE. A
@@ -405,7 +405,16 @@ Table~\ref{tab:sota} places the proposed model among published methods on ISTD. 
 published numbers are copied from \citet{yang2022labnet} (which reports parameters and
 FLOPs) and \citet{guo2023shadowformer}; evaluation code and protocol details differ
 slightly between papers, so differences of a few tenths should not be over-interpreted.
-\SotaSentence
+With \LiteGFLOPs{}~GFLOPs, the proposed model needs far less computation than any other model in
+the table whose computation is known. It is more accurate than the method of Guo \etal\ and than Mask-ShadowGAN, which has
+\MaskGanParamRatio{} times more parameters. Compared with ST-CGAN, it has practically the same shadow-region error, a
+lower error in the non-shadow region and over the whole image (\LiteAll{} versus 6.65) and a slightly
+lower PSNR (\LitePSNR{} versus 27.44~dB), with \StcganParamRatio{} times fewer parameters and
+\StcganFlopRatio{} times fewer operations. The methods published since 2020 are clearly more accurate.
+The smallest of them, LAB-Net (0.93\,M parameters), reaches 4.84 but needs \LabnetFlopRatio{} times more
+operations than the proposed model, and EMDN \EmdnFlopRatio{} times more (Fig.~\ref{fig:efficiency}).
+All published methods were trained on GPUs for many more iterations than our two CPU hours allowed; our
+experiments cannot tell how much of the gap the longer training would close.
 
 \input{generated/table_sota}
 
@@ -425,7 +434,14 @@ work on a CPU (GFLOPs are twice the counted multiply--accumulates).}
 Table~\ref{tab:fullres} evaluates the 640$\times$480 test images directly. ``Bicubic''
 upsamples the $256\times256$ output, as the thesis application did; ``direct'' runs the
 network on the full image; ``decoupled'' is the proposed guided-filter pipeline.
-\FullresSentence
+Bicubic upsampling blurs the photograph: with the proposed model the SSIM falls to \LiteBicSSIM{}, far below that of the unprocessed
+input (\IdFullSSIM{}), and the whole-image error rises to \LiteBicAll{}. Running the network directly on
+the $640\times480$ image costs 6.25 times more operations and is also less accurate (All
+\LiteDirAll{}), probably because the network was trained on copies down-scaled by a factor of two or more,
+in which shadows cover fewer pixels. The decoupled pipeline is the most accurate of the three settings (All \LiteFullAll{},
+PSNR \LiteFullPSNR{}~dB, SSIM \LiteFullSSIM{}). The deployed ONNX model gives practically the same result
+as the PyTorch model; INT8 quantisation increases the whole-image error from \OnnxFullAll{} to \IntFullAll{}.
+The published methods in the lower part of the table remain more accurate at this resolution.
 
 \input{generated/table_fullres}
 
@@ -437,8 +453,8 @@ Table~\ref{tab:matte} reports DUTS-TE results. \MatteSentence
 
 \subsection{Ablation study}
 
-To isolate the design choices we trained shortened versions (2,000 iterations, about
-\AblMinutes{}~minutes each) of the full model and of six variants
+To isolate the design choices we trained shortened versions (2,000 iterations,
+\AblMinMinutes--\AblMaxMinutes{}~minutes each on two threads) of the full model and of six variants
 (Table~\ref{tab:ablation}). \AblationSentence
 
 \input{generated/table_ablation}
@@ -458,8 +474,9 @@ Figure~\ref{fig:qual_matte} background removal results on DUTS-TE. \QualSentence
 \centering
 \figfile[width=\linewidth]{qualitative_shadow.pdf}
 \caption{Shadow removal on ISTD test images (full resolution). From left to right:
-input, thesis pix2pix (bicubic upsampling), proposed, ground truth, and the predicted
-shadow mask.}
+input, thesis pix2pix (bicubic upsampling), proposed (deployed ONNX model), ground truth, and the
+predicted shadow mask. The rows are the test images at the 10, 35, 60 and 85\,\% quantiles of the
+per-image error of the proposed model (given on the left) and its worst image.}
 \label{fig:qual_shadow}
 \end{figure}
 
@@ -467,7 +484,9 @@ shadow mask.}
 \centering
 \figfile[width=\linewidth]{qualitative_matte.pdf}
 \caption{Background removal on DUTS-TE. From left to right: input, predicted alpha
-matte, composite on a new background, and ground-truth mask.}
+matte, composite on a new background, and ground-truth mask. The rows are the images at the 10, 35,
+60 and 85\,\% quantiles of the per-image MAE in a random sample of 400 test images, and the worst
+image of the sample.}
 \label{fig:qual_matte}
 \end{figure}
 

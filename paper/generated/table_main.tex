@@ -4,7 +4,7 @@
 protocol). S, NS and All are Lab errors in the shadow region, the non-shadow region and the whole image
 (lower is better); PSNR and SSIM are computed on RGB images. Iterations are given as iterations
 $\times$ batch size. Both models have the same training budget on the same CPU with 2 threads: the
-baseline's iterations take as long as the proposed model's --~minutes
+baseline's iterations take as long as the proposed model's 117~minutes
 (Section~\ref{sec:protocols}).}
 \label{tab:main}
 \small
@@ -16,7 +16,7 @@ Model & Params (M) & GMACs & Iterations & Train (min) & S$\downarrow$ & NS$\down
 Input image & -- & -- & -- & -- & 32.75 & 6.84 & 10.93 & 20.56 & 0.904 \\
 \midrule
 pix2pix \citep{alborom2024thesis} & 54.42 & 6.05 & --$\times$1 & -- & -- & -- & -- & -- & -- \\
-Proposed & 2.89 & 0.59 & --$\times$8 & -- & -- & -- & -- & -- & -- \\
+Proposed & 2.89 & 0.59 & 5,250$\times$8 & 117 & 9.98 & 5.70 & 6.37 & 27.22 & 0.923 \\
 \bottomrule
 \end{tabular}
 \end{table}
