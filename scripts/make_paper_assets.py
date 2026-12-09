@@ -540,7 +540,8 @@ def table_ablation(cx):
     write("table_ablation.tex", rf"""\begin{{table}}[t]
 \centering
 \caption{{Ablation study on ISTD. Every variant is trained with the same short schedule (2,000 iterations,
-batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline.
+batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline
+(for the RGB variant, which predicts no maps, its output is upsampled bilinearly).
 The MobileNetV3-Small variant needs {f(cx["lite_s"]["GMACs_256"])}~GMACs at $256\times256$; all other
 variants need {f(cx["lite"]["GMACs_256"])}~GMACs. Lower is better; the best value of each column is in bold.}}
 \label{{tab:ablation}}
