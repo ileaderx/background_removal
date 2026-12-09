@@ -392,7 +392,14 @@ error from \PixEqAll{} to \LiteAll{} (\AllGainPct\,\% lower), and raises PSNR fr
 image. Because pix2pix re-synthesises every pixel at $256\times256$, its error in the non-shadow region
 (\PixEqNS{}) is higher, and its SSIM lower, than those of the unprocessed input (\IdNS{} and
 \IdSSIM{}); the proposed model only relights the input and lowers the non-shadow error to \LiteNS{}.
-%CONVERGENCE%
+Figure~\ref{fig:convergence} shows the error during training. Both curves fluctuate between
+snapshots, as is common in adversarial training; Table~\ref{tab:main} reports the final model of each
+run, and the best snapshots lead to the same conclusion (pix2pix: All \PixBestAll{} and S \PixBestS{}
+after \PixBestIters{} iterations; proposed: All \LiteBestAll{} and S \LiteBestS{} after
+\LiteBestIters{}). The first evaluated snapshot of the proposed model, after \LiteBeatMinutes{}~minutes,
+already has a lower error (\LiteBeatAll{}) than any snapshot of pix2pix. The error of pix2pix
+decreased slowly over its budget, so longer training would probably narrow the gap; the comparison
+characterises the two designs under the small CPU budget targeted by this work.
 
 \input{generated/table_main}
 
@@ -485,7 +492,14 @@ Table~\ref{tab:speed} reports model size and CPU latency. \SpeedSentence
 \subsection{Qualitative results}
 
 Figure~\ref{fig:qual_shadow} shows shadow removal results on ISTD test images and
-Figure~\ref{fig:qual_matte} background removal results on DUTS-TE. \QualSentence
+Figure~\ref{fig:qual_matte} background removal results on DUTS-TE. pix2pix leaves dark remnants of the
+shadows, colour casts and the blur of the upsampling, whereas the proposed model keeps the texture of
+the photograph because it only relights it. Its errors are of two kinds: faint remnants or colour shifts
+inside the removed shadows (first and third rows), and dark materials mistaken for shadows, such as the
+glass strip in the fourth row, which is brightened although it is dark in the ground truth. The worst
+test image is a painted wall, where the dark painted hair of the figure is also relit. The mattes are
+accurate for compact objects; thin structures such as the legs of the bird are partly lost, and in the
+worst image of the sample the whole dish around the starfish is selected as the object.
 
 \begin{figure}[t]
 \centering

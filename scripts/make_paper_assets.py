@@ -229,8 +229,20 @@ def numbers(cx):
     ls, _, lal, _, _ = shadow_row(lite)
     m["SGainPct"] = fint(100 * (s - ls) / s) if s and ls else "--"
     m["AllGainPct"] = fint(100 * (al - lal) / al) if al and lal else "--"
-    # earliest evaluated state of the proposed model that is already better than the baseline
-    beat = [pt for pt in curve("shadow_lite_L") if al is not None and pt[2] < al]
+    # best evaluated state (snapshot or final model) of each run; GAN training fluctuates
+    p2p_curve, lite_curve = curve("shadow_pix2pix"), curve("shadow_lite_L")
+    best_p = min(p2p_curve, key=lambda pt: pt[2]) if p2p_curve else None
+    best_l = min(lite_curve, key=lambda pt: pt[2]) if lite_curve else None
+    m["PixBestAll"] = f(best_p[2]) if best_p else "--"
+    m["PixBestS"] = f(best_p[3]) if best_p else "--"
+    m["PixBestIters"] = fint(best_p[1]) if best_p else "--"
+    m["LiteBestAll"] = f(best_l[2]) if best_l else "--"
+    m["LiteBestS"] = f(best_l[3]) if best_l else "--"
+    m["LiteBestIters"] = fint(best_l[1]) if best_l else "--"
+    # earliest evaluated state of the proposed model that is better than every evaluated state of
+    # the baseline (its best snapshot, or its final model if no snapshot was evaluated)
+    ref = best_p[2] if best_p else al
+    beat = [pt for pt in lite_curve if ref is not None and pt[2] < ref]
     m["LiteBeatMinutes"] = fint(beat[0][0]) if beat else "--"
     m["LiteBeatIters"] = fint(beat[0][1]) if beat else "--"
     m["LiteBeatAll"] = f(beat[0][2]) if beat else "--"

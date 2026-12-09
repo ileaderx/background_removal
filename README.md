@@ -35,7 +35,7 @@ budget: run side by side, the pix2pix iterations take as long as those of DeShad
 | Model | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |
 |---|---|---|---|---|---|---|
 | Input image (no processing) |  | 32.75 | 6.84 | 10.93 | 20.56 | 0.904 |
-| pix2pix (thesis), same budget |  | -- | -- | -- | -- | -- |
+| pix2pix (thesis), same budget | 14,000 it, ≈117 min | 17.44 | 8.05 | 9.53 | 24.56 | 0.820 |
 | **DeShade** | 5,250 it, 117 min | 9.98 | 5.70 | 6.37 | 27.22 | 0.923 |
 
 **Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps
@@ -44,15 +44,15 @@ to the original pixels.
 | Pipeline | Training | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |
 |---|---|---|---|---|---|---|
 | Input image (no processing) |  | 32.93 | 7.28 | 11.33 | 20.33 | 0.884 |
-| pix2pix (thesis) + bicubic upsampling |  | -- | -- | -- | -- | -- |
+| pix2pix (thesis) + bicubic upsampling | 14,000 it, ≈117 min | 17.97 | 9.02 | 10.44 | 22.88 | 0.630 |
 | **DeShade**, deployed ONNX model | 5,250 it, 117 min | 10.41 | 6.10 | 6.78 | 26.67 | 0.908 |
 
 **Background removal**, DUTS-TE (5,019 images), matte upsampled to the original size.
 
 | Model | Size | max F ↑ | MAE ↓ | weighted F ↑ | S-measure ↑ |
 |---|---|---|---|---|---|
-| DeShade (PyTorch) | 2.89 M params | -- | -- | -- | -- |
-| DeShade, deployed ONNX model | -- MB | -- | -- | -- | -- |
+| DeShade (PyTorch) | 2.89 M params | 0.828 | 0.054 | 0.756 | 0.856 |
+| DeShade, deployed ONNX model | 11.5 MB | 0.828 | 0.054 | 0.756 | 0.856 |
 <!-- results:end -->
 
 ## Quick start: web application

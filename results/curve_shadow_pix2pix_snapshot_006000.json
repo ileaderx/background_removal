@@ -16,7 +16,7 @@
     }
   },
   "eval_ms_per_img": {
-    "protocol": 256.24656500639736
+    "protocol": 128.2623357243008
   },
   "train_args": {
     "task": "shadow",

@@ -1,8 +1,8 @@
 \begin{table}[t]
 \centering
 \caption{Background removal on DUTS-TE (5,019 images). The alpha matte is predicted at $256\times256$ and
-upsampled to the original image size. Published results are from \citet{qin2020u2net} (Table~3); model
-sizes are FP32 file sizes. $F^{\max}_\beta$: maximum F-measure; $F^w_\beta$: weighted F-measure; $S_m$:
+upsampled to the original image size. Published results are from \citet{qin2020u2net} (Table~3); sizes
+are model file sizes (FP32 except for the INT8 row). $F^{\max}_\beta$: maximum F-measure; $F^w_\beta$: weighted F-measure; $S_m$:
 S-measure; $E_m$: mean E-measure.}
 \label{tab:matte}
 \small
@@ -15,10 +15,10 @@ BASNet \citep{qin2019basnet} & 348.5 & 0.860 & 0.047 & 0.803 & 0.853 & -- \\
 U$^2$-Net \citep{qin2020u2net} & 176.3 & 0.873 & 0.044 & 0.804 & 0.861 & -- \\
 U$^2$-Net$^\dagger$ (small) \citep{qin2020u2net} & 4.7 & 0.852 & 0.054 & 0.763 & 0.847 & -- \\
 \midrule
-Proposed, bilinear upsampling & 11.0 & -- & -- & -- & -- & -- \\
-\textbf{Proposed, guided upsampling} & \textbf{11.0} & -- & -- & -- & -- & -- \\
-Proposed, guided (ONNX FP32, deployed) & 11.0 & -- & -- & -- & -- & -- \\
-Proposed, guided (ONNX INT8) & -- & -- & -- & -- & -- & -- \\
+Proposed, guided upsampling & 11.5 & 0.828 & 0.054 & 0.756 & 0.856 & 0.885 \\
+Proposed, bilinear upsampling & 11.5 & 0.830 & 0.052 & 0.767 & 0.853 & 0.893 \\
+Proposed, guided (ONNX FP32, deployed) & 11.5 & 0.828 & 0.054 & 0.756 & 0.856 & 0.885 \\
+Proposed, guided (ONNX INT8) & 3.2 & 0.805 & 0.059 & 0.737 & 0.841 & 0.873 \\
 \bottomrule
 \end{tabular}
 \end{table}
