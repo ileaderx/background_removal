@@ -1,0 +1,20 @@
+{
+  "task": "matte",
+  "onnx": "runs/export/matte_sched.onnx",
+  "flip": true,
+  "stride": 1,
+  "net_size": 256,
+  "conditions": [
+    "clean"
+  ],
+  "results": {
+    "clean": {
+      "MAE": 0.051257306038672436,
+      "maxF": 0.8395528497659226,
+      "wF": 0.7671668368758672,
+      "Sm": 0.8631051331213297,
+      "n": 5019
+    }
+  },
+  "seconds": 464.25218868255615
+}

@@ -1,0 +1,31 @@
+{
+  "ckpt": "runs/app_shadow_lite_L_phone/final.pt",
+  "task": "shadow",
+  "size": "large",
+  "exporter": "dynamo",
+  "fp32": {
+    "file": "weights/app/shadow_lite_L.onnx",
+    "bytes": 12016496,
+    "vs_torch": {
+      "random_inputs_max_abs_diff": {
+        "256x256": 2.193450927734375e-05,
+        "192x256": 1.3589859008789062e-05,
+        "480x640": 1.7464160919189453e-05,
+        "96x160": 2.041459083557129e-05
+      },
+      "natural_images": {
+        "mean_abs_diff_per_channel": [
+          7.451539829617104e-08,
+          5.452293549979004e-08,
+          5.025351157428304e-08,
+          5.4577178332237963e-08,
+          4.587805335631856e-08,
+          4.0884209795422066e-08,
+          6.378618166991146e-08
+        ],
+        "max_abs_diff": 2.238154411315918e-05
+      }
+    }
+  },
+  "seconds": 12.929375648498535
+}

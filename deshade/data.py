@@ -13,6 +13,9 @@ Two sampling modes are used by the trainer:
   target while the network sees a 2x down-scaled copy; its maps are
   transferred back with the fast guided filter. This teaches the network to
   predict maps that survive resolution-decoupled inference.
+
+:func:`phone_augment` adds the changes that photos uploaded to the app bring
+(exposure, colour cast, sensor noise, JPEG compression).
 """
 
 from __future__ import annotations
@@ -62,6 +65,42 @@ def _random_resized_crop(ts, out_hw, scale=(0.8, 1.0), gen=None):
             crop = t[i : i + 1, :, y0 : y0 + ch, x0 : x0 + cw]
             outs[k].append(F.interpolate(crop, size=out_hw, mode="bilinear", align_corners=False, antialias=True))
     return [torch.cat(o, 0) for o in outs]
+
+
+def _jpeg(t: torch.Tensor, quality: int) -> torch.Tensor:
+    a = (t.permute(1, 2, 0).numpy() * 255.0 + 0.5).clip(0, 255).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(a).save(buf, "JPEG", quality=quality)
+    b = np.asarray(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"))
+    return torch.from_numpy(b.copy()).permute(2, 0, 1).float().div_(255.0)
+
+
+def phone_augment(batch: dict, task: str, gen: torch.Generator) -> dict:
+    """Changes that phone photos bring, on a batch from ``ISTDTrain``/``DUTSTrain``.
+
+    * camera changes (half of the samples): exposure x0.7-1.3 and a colour cast of up to
+      10 % per channel. They change the scene, so for shadow removal the shadow-free
+      target changes in the same way;
+    * sensor noise (30 %): Gaussian, standard deviation up to 6 grey levels, input only;
+    * JPEG compression (30 %): quality 50-95, input only.
+    """
+    x = batch["x"]
+    n = x.shape[0]
+    pick = (torch.rand(n, 1, 1, 1, generator=gen) < 0.5).float()
+    exposure = torch.empty(n, 1, 1, 1).uniform_(0.7, 1.3, generator=gen)
+    cast = torch.empty(n, 3, 1, 1).uniform_(0.9, 1.1, generator=gen)
+    g = 1.0 + pick * (exposure * cast - 1.0)
+    x = (x * g).clamp_(0.0, 1.0)
+    if task == "shadow":
+        batch["y"] = (batch["y"] * g).clamp_(0.0, 1.0)
+    noisy = (torch.rand(n, 1, 1, 1, generator=gen) < 0.3).float()
+    sigma = torch.empty(n, 1, 1, 1).uniform_(0.0, 6.0 / 255.0, generator=gen) * noisy
+    x = (x + sigma * torch.randn(x.shape, generator=gen)).clamp_(0.0, 1.0)
+    for i in range(n):
+        if float(torch.rand(1, generator=gen)) < 0.3:
+            x[i] = _jpeg(x[i], int(torch.randint(50, 96, (1,), generator=gen)))
+    batch["x"] = x
+    return batch
 
 
 def _random_crop(ts, out_hw, gen=None):

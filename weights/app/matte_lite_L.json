@@ -1,0 +1,25 @@
+{
+  "ckpt": "runs/app_matte_lite_L/final.pt",
+  "task": "matte",
+  "size": "large",
+  "exporter": "dynamo",
+  "fp32": {
+    "file": "weights/app/matte_lite_L.onnx",
+    "bytes": 12013379,
+    "vs_torch": {
+      "random_inputs_max_abs_diff": {
+        "256x256": 1.5720725059509277e-06,
+        "192x256": 1.4081597328186035e-06,
+        "480x640": 6.765127182006836e-06,
+        "96x160": 3.7997961044311523e-07
+      },
+      "natural_images": {
+        "mean_abs_diff_per_channel": [
+          2.2763390461477684e-07
+        ],
+        "max_abs_diff": 0.00022107362747192383
+      }
+    }
+  },
+  "seconds": 14.726371765136719
+}

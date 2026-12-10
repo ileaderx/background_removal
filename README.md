@@ -68,6 +68,99 @@ to the original pixels.
 At 12 MP, 93 % of the DeShade time is spent applying the maps to the full-resolution pixels. The thesis pipeline is faster on large images because it only resizes its 256×256 output, which blurs it (SSIM 0.630 against 0.908 at 640×480, table above). INT8 makes the model file 3.6 times smaller but is not faster on this CPU, so the web application uses the FP32 models.
 <!-- results:end -->
 
+## Models for the app
+
+The models in `weights/` are those of the paper: trained for two hours each, so that the comparison with
+pix2pix is fair. The DeShade AI app ([ileaderx/deshadeai](https://github.com/ileaderx/deshadeai)) uses the
+models in `weights/app/`, trained further for photos taken with a phone. The architecture and the size
+(2.89 M parameters, 12 MB per model) are the same.
+
+1. **Schedules finished.** The two-hour runs stopped before the end of their learning-rate schedules, at
+   5,250 of 6,500 iterations (shadow) and 7,250 of 12,000 (background). Both were resumed from their
+   checkpoints and run to the end.
+2. **Phone fine-tune of the shadow network.** The paper model changes the brightness of the whole photo when
+   its exposure differs from that of the ISTD photos: it learned the brightness of the ISTD targets, and
+   finishing the schedule makes this worse. The shadow network was therefore trained for 2,500 more
+   iterations on training pictures changed the way phone photos are (`--phone-aug`): exposure ×0.7–1.3 and
+   a colour cast of up to 10 % on both the photo and its shadow-free target, sensor noise and JPEG
+   compression on the photo only. The background network does not need this: the same changes hardly
+   move its error.
+3. **Inference settings.** The app averages each prediction with the one for the mirrored photo
+   (`DeShade(flip=True)`) and runs background removal at 320×320 instead of 256×256 (`matte_size=320`).
+
+There is no separate validation set: the input size, the mirror averaging and the choice of the fine-tuned
+shadow model were made on the test sets below.
+
+**Shadow removal**, ISTD test set at 640×480 (deployed pipeline):
+
+| Model | Iterations | S ↓ | NS ↓ | All ↓ | PSNR ↑ | SSIM ↑ |
+|---|---|---|---|---|---|---|
+| Paper model (`weights/`) | 5,250 | 10.61 | 6.10 | 6.78 | 26.67 | 0.908 |
+| Schedule finished | 6,500 | 10.36 | 6.13 | 6.76 | 26.74 | 0.907 |
+| + phone fine-tune (`weights/app/`) | 6,500 + 2,500 | 10.43 | 6.04 | 6.69 | 26.74 | 0.908 |
+| + mirror averaging (**app**) | 6,500 + 2,500 | 10.37 | 5.97 | 6.63 | 26.84 | 0.909 |
+
+On the 256×256 protocol, the whole-image error of the first three rows is 6.37, 6.37 and 6.27.
+
+**Photos like those of a phone** (`scripts/robustness.py`): whole-image error on the same 540 images after
+JPEG compression (quality 70), sensor noise (σ = 6 grey levels), exposure ×0.75 and ×1.25, and a warm
+colour cast (red ×1.1, blue ×0.9). Exposure and colour cast also change the shadow-free target, which shows
+the same scene. Noise and JPEG artefacts do not; they pass through the relighting maps into the result,
+which accounts for most of the error in those two columns.
+
+| Model | Unchanged | JPEG | Noise | Darker | Brighter | Warm | Mean of the five changes |
+|---|---|---|---|---|---|---|---|
+| Paper model | 6.78 | 7.51 | 11.41 | 11.93 | 11.29 | 7.20 | 9.87 |
+| Schedule finished | 6.76 | 7.50 | 11.40 | 12.93 | 11.52 | 7.22 | 10.11 |
+| + phone fine-tune | 6.69 | 7.43 | 11.50 | 5.72 | 8.06 | 7.22 | 7.99 |
+| + mirror averaging (**app**) | 6.63 | 7.37 | 11.46 | 5.61 | 7.98 | 7.15 | 7.91 |
+
+**Background removal**, DUTS-TE (5,019 images):
+
+| Model | Input | MAE ↓ | max F ↑ | weighted F ↑ | S-measure ↑ |
+|---|---|---|---|---|---|
+| Paper model (`weights/`) | 256 | 0.0543 | 0.828 | 0.756 | 0.856 |
+| Schedule finished (`weights/app/`) | 256 | 0.0514 | 0.832 | 0.768 | 0.859 |
+| Schedule finished | 320 | 0.0497 | 0.838 | 0.775 | 0.862 |
+| + mirror averaging (**app**) | 320 | 0.0497 | 0.845 | 0.774 | 0.866 |
+
+With the five changes above (every fifth DUTS-TE image), the mean MAE moves from 0.0542 to 0.0549 for the
+paper model and from 0.0482 to 0.0493 with the app setting.
+
+**Cost** (`scripts/app_timing.py`, ONNX Runtime with 4 threads, median): mirror averaging adds 14 ms to shadow
+removal for a 640×480 photo (101 → 115 ms) and 49 ms for 12 MP (759 → 808 ms). Background removal at
+320×320 with mirror averaging takes 81 ms instead of 43 ms for 640×480, and 246 ms instead of 210 ms for 12 MP.
+
+To reproduce (after the paper runs; checkpoints in `runs/`, results in `results/app/`, listed in
+`results/app/README.md`):
+
+```bash
+# 1. finish the schedules, starting from copies of the two-hour checkpoints
+mkdir -p runs/app_shadow_lite_L runs/app_matte_lite_L
+cp runs/shadow_lite_L/ckpt.pt runs/app_shadow_lite_L/
+cp runs/matte_lite_L/ckpt.pt runs/app_matte_lite_L/
+python scripts/train.py --task shadow --iters 6500 --threads 2 --out runs/app_shadow_lite_L
+python scripts/train.py --task matte --iters 12000 --threads 2 --out runs/app_matte_lite_L
+# 2. phone fine-tune of the shadow network
+python scripts/train.py --task shadow --init-from runs/app_shadow_lite_L/ckpt.pt --phone-aug --lr 1e-4 \
+    --iters 2500 --seed 1 --threads 2 --out runs/app_shadow_lite_L_phone
+# 3. export, evaluate and time
+python scripts/export_onnx.py --ckpt runs/app_shadow_lite_L_phone/final.pt --out weights/app/shadow_lite_L.onnx
+python scripts/export_onnx.py --ckpt runs/app_matte_lite_L/final.pt --out weights/app/matte_lite_L.onnx
+python scripts/evaluate_onnx.py --task shadow --onnx weights/app/shadow_lite_L.onnx --out results/app/onnx_shadow_phone.json
+python scripts/evaluate_onnx.py --task matte --onnx weights/app/matte_lite_L.onnx --out results/app/onnx_matte_sched.json
+python scripts/robustness.py --task shadow --onnx weights/app/shadow_lite_L.onnx --flip \
+    --out results/app/robust_shadow_phone_flip.json
+python scripts/robustness.py --task matte --onnx weights/app/matte_lite_L.onnx --net-size 320 --flip \
+    --out results/app/robust_matte_sched_320_flip.json
+python scripts/robustness.py --task matte --onnx weights/app/matte_lite_L.onnx --net-size 320 --flip \
+    --stride 1 --conditions clean --out results/app/full_matte_sched_320_flip.json
+python scripts/app_timing.py --out results/app/timing.json
+```
+
+The web application of this repository runs them with `DESHADE_SHADOW_MODEL=weights/app/shadow_lite_L.onnx`,
+`DESHADE_MATTE_MODEL=weights/app/matte_lite_L.onnx`, `DESHADE_FLIP=1` and `DESHADE_MATTE_SIZE=320`.
+
 ## Quick start: web application
 
 ```bash
@@ -154,9 +247,9 @@ Tests: `pytest -q`.
 | `deshade/guided_filter.py` | fast guided filter: differentiable (training) and NumPy (inference) |
 | `deshade/inference.py` | ONNX Runtime engine used by the web app and the CLI (no PyTorch) |
 | `deshade/data.py`, `losses.py`, `metrics.py` | datasets, losses, benchmark metrics |
-| `scripts/` | training, evaluation, export, benchmark, paper assets, CLI |
+| `scripts/` | training, evaluation (also on phone-like photos), export, benchmark, paper assets, CLI |
 | `webapp/` | FastAPI service and the browser interface |
-| `weights/` | trained ONNX models (FP32 and INT8) |
+| `weights/` | trained ONNX models of the paper (FP32 and INT8); `weights/app/`: the models of the app |
 | `results/` | every evaluation result, as JSON |
 | `paper/` | manuscript (LaTeX, PDF and Word), figures, cover letter and an Arabic submission guide |
 | `legacy/` | the original Keras notebook and scripts |

@@ -1,4 +1,6 @@
+import hashlib
 import io
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -55,6 +57,45 @@ def test_matte_engine(tiny_models, rgb):
     assert res.alpha.shape == rgb.shape[:2] and res.alpha.dtype == np.uint8
     with pytest.raises(RuntimeError):
         eng.remove_shadow(rgb)
+
+
+class _MirrorSensitiveSession:
+    """Stands in for an ONNX session; its output depends on the left-right direction."""
+
+    def get_inputs(self):
+        return [SimpleNamespace(name="image")]
+
+    def run(self, _outputs, feeds):
+        return [np.cumsum(feeds["image"], axis=3)]
+
+
+def test_flip_average_is_mirror_symmetric(rgb):
+    """With mirror averaging, mirroring the photo mirrors the prediction."""
+    sess = _MirrorSensitiveSession()
+    mirrored = np.ascontiguousarray(rgb[:, ::-1])
+
+    def asymmetry(eng):
+        return np.abs(eng._predict(sess, rgb) - eng._predict(sess, mirrored)[..., ::-1]).max()
+
+    assert asymmetry(DeShade()) > 1.0
+    assert asymmetry(DeShade(flip=True)) < 1e-3
+
+
+def test_flip_engine_runs(tiny_models, rgb):
+    paths, _ = tiny_models
+    eng = DeShade(shadow_model=paths["shadow"], matte_model=paths["matte"], threads=1, workers=1, flip=True)
+    assert eng.info()["flip"] is True
+    assert eng.remove_shadow(rgb).image.shape == rgb.shape
+    assert eng.matte(rgb).alpha.shape == rgb.shape[:2]
+
+
+def test_info_identifies_the_model_files(tiny_models):
+    paths, _ = tiny_models
+    info = DeShade(shadow_model=paths["shadow"], threads=1).info()
+    assert info["matte"] is None
+    with open(paths["shadow"], "rb") as f:
+        digest = hashlib.sha256(f.read()).hexdigest()
+    assert info["shadow"]["sha256"] == digest[:16]
 
 
 @pytest.mark.parametrize("mode", ["transparent", "alpha", "color", "blur", "black"])

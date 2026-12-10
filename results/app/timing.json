@@ -1,0 +1,20 @@
+{
+  "shadow": "weights/app/shadow_lite_L.onnx",
+  "matte": "weights/app/matte_lite_L.onnx",
+  "threads": 4,
+  "rounds": 30,
+  "cpu_count": 4,
+  "processor": "x86_64",
+  "median_ms": {
+    "640x480 | shadow, paper setting": 100.6210994992216,
+    "640x480 | shadow, flip": 115.37224899984722,
+    "640x480 | matte 256": 42.86236749885575,
+    "640x480 | matte 320": 63.53592799951002,
+    "640x480 | matte 320, flip": 81.42268550000153,
+    "12MP | shadow, paper setting": 758.9790630008793,
+    "12MP | shadow, flip": 807.9815324990705,
+    "12MP | matte 256": 210.41953049916629,
+    "12MP | matte 320": 249.15529200006858,
+    "12MP | matte 320, flip": 245.96582099911757
+  }
+}

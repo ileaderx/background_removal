@@ -15,6 +15,10 @@ Training resumes automatically from ``<out>/ckpt.pt`` if it exists. ``--stop-at 
 a run after N iterations while keeping the learning-rate schedule of ``--iters``; on a run
 whose checkpoint is already at N it only writes ``final.pt``. ``--pause-at N`` saves a
 checkpoint after N iterations and exits, so that a long run can be split into parts.
+
+Fine-tuning for the app: ``--init-from runs/<run>/ckpt.pt`` starts a new schedule from the
+generator (EMA weights), discriminator and EMA of a finished run, and ``--phone-aug`` adds
+the changes of photos uploaded to the app (``deshade.data.phone_augment``).
 """
 
 from __future__ import annotations
@@ -30,7 +34,7 @@ import torch.nn.functional as F
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from deshade.data import DUTSTrain, ISTDTrain  # noqa: E402
+from deshade.data import DUTSTrain, ISTDTrain, phone_augment  # noqa: E402
 from deshade.guided_filter import fast_guided_upsample_torch, rgb_to_gray_torch  # noqa: E402
 from deshade.losses import bce_prob, l1, lsgan_d, lsgan_g, masked_l1, soft_iou_loss  # noqa: E402
 from deshade.models import (  # noqa: E402
@@ -72,6 +76,9 @@ def parse():
     ap.add_argument("--lambda-adv", type=float, default=1.0)
     ap.add_argument("--gf-radius", type=int, default=2)
     ap.add_argument("--gf-eps", type=float, default=1e-3)
+    ap.add_argument("--init-from", help="start a new schedule from the weights of this checkpoint (ckpt.pt)")
+    ap.add_argument("--phone-aug", action="store_true", help="exposure, colour cast, noise and JPEG changes")
+    ap.add_argument("--warmup", type=int, default=200, help="learning-rate warm-up iterations")
     ap.add_argument("--no-bf16", action="store_true")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--threads", type=int, default=0)
@@ -146,6 +153,14 @@ def main():
         it, total, elapsed = ck["it"], ck["total"], ck["elapsed"]
         data.gen.manual_seed(args.seed + it)
         print(f"resumed at iteration {it}/{total}, {elapsed/60:.1f} min elapsed", flush=True)
+    elif args.init_from:
+        ck = torch.load(args.init_from, map_location="cpu", weights_only=False)
+        start = ck["G_ema"] if ck.get("G_ema") is not None else ck["G"]
+        G.load_state_dict(start)
+        D.load_state_dict(ck["D"])
+        if ema is not None:
+            ema.model.load_state_dict(start)
+        print(f"initialised from {args.init_from} (iteration {ck['it']})", flush=True)
 
     with open(os.path.join(args.out, "args.json"), "w") as f:
         json.dump(vars(args), f, indent=2)
@@ -191,14 +206,17 @@ def main():
             say(f"time budget {args.minutes:.0f} min -> {total} iterations ({per_it:.2f} s/it)")
         sched_total = total if total else max(1000, int(budget_s / 1.0))
         # thesis baseline: constant learning rate (Keras Adam without schedule)
-        f = 1.0 if baseline else lr_factor(it, sched_total, warmup=200)
+        f = 1.0 if baseline else lr_factor(it, sched_total, warmup=args.warmup)
         for g in optG.param_groups:
             g["lr"] = args.lr * f * g.get("lr_mult", 1.0)
         for g in optD.param_groups:
             g["lr"] = args.lr * f
 
         mode = "B" if (torch.rand(1).item() < args.modeB_prob) else "A"
-        batch = {k: v.to(dev).contiguous(memory_format=cl) for k, v in data.batch(args.bs, mode).items()}
+        raw = data.batch(args.bs, mode)
+        if args.phone_aug:
+            raw = phone_augment(raw, args.task, data.gen)
+        batch = {k: v.to(dev).contiguous(memory_format=cl) for k, v in raw.items()}
         x = batch["x"]
         adv = (not args.no_adv) and mode == "A"
         logs = {}

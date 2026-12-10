@@ -11,6 +11,11 @@ Environment variables (all optional):
     DESHADE_MAX_UPLOAD_MB  largest accepted upload in MB (default 25)
     DESHADE_MAX_PIXELS     larger images are downscaled to this many pixels (default 16000000)
     DESHADE_CONCURRENCY    requests processed at the same time (default 2)
+    DESHADE_FLIP           1 = average each prediction with the one for the mirrored image (default 0)
+    DESHADE_MATTE_SIZE     network input side for background removal, a multiple of 32 (default 256)
+
+The app models in ``weights/app`` are meant to run with DESHADE_FLIP=1 and DESHADE_MATTE_SIZE=320
+(README, "Models for the app").
 
 API (multipart/form-data, field ``image``):
     POST /api/shadow       -> shadow-free image   (form: format=png|jpeg|webp, output=image|mask)
@@ -44,6 +49,8 @@ THREADS = int(os.environ.get("DESHADE_THREADS", "0")) or None
 MAX_UPLOAD = int(float(os.environ.get("DESHADE_MAX_UPLOAD_MB", "25")) * 1024 * 1024)
 MAX_PIXELS = int(os.environ.get("DESHADE_MAX_PIXELS", "16000000"))  # 16 MP: within every browser's canvas limit
 CONCURRENCY = int(os.environ.get("DESHADE_CONCURRENCY", "2"))
+FLIP = os.environ.get("DESHADE_FLIP", "0").strip().lower() not in ("", "0", "false", "no", "off")
+MATTE_SIZE = int(os.environ.get("DESHADE_MATTE_SIZE", "256"))
 
 # refuse decompression bombs early (PIL raises above 2x this value)
 Image.MAX_IMAGE_PIXELS = max(MAX_PIXELS, 50_000_000)
@@ -61,7 +68,8 @@ def _load_engine():
     if not shadow and not matte:
         state["error"] = f"no ONNX model found ({SHADOW_MODEL}, {MATTE_MODEL}); see README: export_onnx.py"
         return
-    state["engine"] = DeShade(shadow_model=shadow, matte_model=matte, threads=THREADS)
+    state["engine"] = DeShade(shadow_model=shadow, matte_model=matte, threads=THREADS, flip=FLIP,
+                              matte_size=MATTE_SIZE)
 
 
 @asynccontextmanager

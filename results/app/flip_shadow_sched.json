@@ -1,0 +1,21 @@
+{
+  "task": "shadow",
+  "onnx": "runs/export/shadow_sched.onnx",
+  "flip": true,
+  "stride": 1,
+  "net_size": 256,
+  "conditions": [
+    "clean"
+  ],
+  "results": {
+    "clean": {
+      "S": 10.296621085937,
+      "NS": 6.082059163303317,
+      "All": 6.710070987303283,
+      "PSNR": 26.859053750879575,
+      "SSIM": 0.9079614850957731,
+      "n": 540
+    }
+  },
+  "seconds": 160.44766664505005
+}

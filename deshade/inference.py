@@ -17,6 +17,7 @@ only a few cheap per-pixel operations scale with the image size.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import time
@@ -116,6 +117,17 @@ class MatteResult:
     timings: dict = field(default_factory=dict)
 
 
+def _describe_file(path: str | None) -> dict | None:
+    """Name, size and the start of the SHA-256 of a model file (tells models with the same name apart)."""
+    if not path:
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return {"file": os.path.basename(path), "bytes": os.path.getsize(path), "sha256": h.hexdigest()[:16]}
+
+
 class DeShade:
     """Shadow and background removal with ONNX models exported by
     ``scripts/export_onnx.py``.
@@ -134,6 +146,9 @@ class DeShade:
         fast guided filter parameters (low-resolution radius, regulariser).
     band_rows:
         number of output rows processed at once (bounds peak memory).
+    flip:
+        also run the network on the mirrored image and average the two predictions
+        (one more network pass at the small resolution; the full-resolution work is unchanged).
     """
 
     def __init__(
@@ -147,6 +162,7 @@ class DeShade:
         eps: float = 1e-3,
         band_rows: int = 128,
         workers: int | None = None,
+        flip: bool = False,
     ):
         self.shadow_path, self.matte_path = shadow_model, matte_model
         self.shadow = _session(shadow_model, threads) if shadow_model else None
@@ -155,6 +171,8 @@ class DeShade:
         self.matte_size = matte_size
         self.radius, self.eps = radius, eps
         self.band_rows = band_rows
+        self.flip = bool(flip)
+        self._files = None  # model file descriptions, computed by info() on first use
         # Bands are independent and NumPy releases the GIL inside its kernels,
         # so large photos are post-processed by a small thread pool.
         self.workers = int(workers or threads or min(4, os.cpu_count() or 1))
@@ -179,18 +197,23 @@ class DeShade:
         name = sess.get_inputs()[0].name
         return sess.run(None, {name: np.ascontiguousarray(x)})[0][0]
 
-    def info(self) -> dict:
-        def one(path):
-            if not path:
-                return None
-            return {"file": os.path.basename(path), "bytes": os.path.getsize(path)}
+    def _predict(self, sess, small_u8: np.ndarray) -> np.ndarray:
+        out = self._run(sess, small_u8)
+        if self.flip:  # mirror-averaged prediction
+            mirrored = self._run(sess, np.ascontiguousarray(small_u8[:, ::-1]))
+            out = 0.5 * (out + mirrored[..., ::-1])
+        return out
 
+    def info(self) -> dict:
+        if self._files is None:
+            self._files = {k: _describe_file(p) for k, p in (("shadow", self.shadow_path), ("matte", self.matte_path))}
         return {
-            "shadow": one(self.shadow_path),
-            "matte": one(self.matte_path),
+            "shadow": self._files["shadow"],
+            "matte": self._files["matte"],
             "shadow_long_side": self.shadow_long_side,
             "matte_size": self.matte_size,
             "guided_filter": {"radius": self.radius, "eps": self.eps},
+            "flip": self.flip,
         }
 
     # ------------------------------------------------------------------
@@ -204,7 +227,7 @@ class DeShade:
         nh, nw = net_size_for(H, W, self.shadow_long_side)
         small = _resize_u8(img, nh, nw)
         t1 = time.perf_counter()
-        out = self._run(self.shadow, small)  # (7, nh, nw): log-gain(3), offset(3), mask prob(1)
+        out = self._predict(self.shadow, small)  # (7, nh, nw): log-gain(3), offset(3), mask prob(1)
         t2 = time.perf_counter()
         maps = np.ascontiguousarray(out[:6].transpose(1, 2, 0))
         same = (H, W) == (nh, nw)  # image already at network size: use the maps as they are
@@ -254,7 +277,7 @@ class DeShade:
         n = self.matte_size
         small = _resize_u8(img, n, n)
         t1 = time.perf_counter()
-        a_lr = self._run(self.matte_sess, small)  # (1, n, n) probabilities
+        a_lr = self._predict(self.matte_sess, small)  # (1, n, n) probabilities
         t2 = time.perf_counter()
         same = (H, W) == (n, n)
         if not same:
