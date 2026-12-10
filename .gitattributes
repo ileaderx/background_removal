@@ -1,0 +1,8 @@
+# Model files and generated documents are binary: no text diffs or line-ending conversion.
+*.onnx binary
+*.pt binary
+*.pth binary
+*.pdf binary
+*.docx binary
+*.png binary
+*.jpg binary
