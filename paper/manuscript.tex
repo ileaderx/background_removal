@@ -22,6 +22,7 @@
 \usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
 \usepackage{setspace}
 \usepackage{lineno}
+\usepackage{placeins}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
 
@@ -35,13 +36,6 @@
 \newcommand{\figfile}[2][]{\IfFileExists{figures/#2}{\includegraphics[#1]{#2}}%
   {\fbox{\parbox[c][3cm][c]{0.8\linewidth}{\centering\small [figure \detokenize{#2} not generated yet]}}}}
 
-\providecommand{\MainResultSentence}{[result text pending]}
-\providecommand{\SotaSentence}{[result text pending]}
-\providecommand{\FullresSentence}{[result text pending]}
-\providecommand{\MatteSentence}{[result text pending]}
-\providecommand{\AblationSentence}{[result text pending]}
-\providecommand{\SpeedSentence}{[result text pending]}
-\providecommand{\QualSentence}{[result text pending]}
 \newcommand{\etal}{\textit{et al.}}
 \newcommand{\ie}{i.e.,~}
 \newcommand{\eg}{e.g.,~}
@@ -61,10 +55,9 @@ Ward Al Borom$^{1,*}$ \quad Xin Chen$^{1}$\\[4pt]
 % =====================================================================
 \begin{abstract}
 \noindent
-Shadow removal and background removal are among the most requested photo-editing
-operations, yet the generative adversarial networks (GANs) commonly used for them
-are too heavy to run on the CPUs of ordinary servers and laptops and only produce
-low-resolution outputs. We revisit a pix2pix-based shadow and background removal
+Shadow removal and background removal are everyday photo-editing operations, yet the
+generative adversarial networks (GANs) often used for them are large, slow without a GPU
+and produce only low-resolution outputs. We revisit a pix2pix-based shadow and background removal
 system and redesign it for the best accuracy at the lowest processing cost. The
 proposed generator combines an ImageNet-pretrained MobileNetV3 encoder with a
 depthwise-separable decoder and, instead of synthesising every output pixel,
@@ -106,7 +99,7 @@ models \citep{isola2017pix2pix}---one for shadow removal, trained on ISTD
 server to a mobile application. That system worked, but it exposed three problems that
 are typical of GAN-based photo editors. First, cost: the pix2pix U-Net generator has
 \PixParams\,M parameters and needs \PixGMACs~GMACs for a single $256\times256$ image,
-which makes CPU-only deployment slow and training without a GPU impractical. Second,
+which makes both inference and training slow on a CPU. Second,
 resolution: the network produces a $256\times256$ image, so the output for a real
 photograph is an upsampled, blurry version of the input with every texture
 re-synthesised by the network. Third, evaluation: the results were assessed mainly
@@ -537,7 +530,7 @@ test image is a painted wall, where the dark painted hair of the figure is also 
 accurate for compact objects; thin structures such as the legs of the bird are partly lost, and in the
 worst image of the sample the whole dish around the starfish is selected as the object.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \figfile[width=\linewidth]{qualitative_shadow.pdf}
 \caption{Shadow removal on ISTD test images (full resolution). From left to right:
@@ -547,7 +540,7 @@ per-image error of the proposed model (given on the left) and its worst image.}
 \label{fig:qual_shadow}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \figfile[width=\linewidth]{qualitative_matte.pdf}
 \caption{Background removal on DUTS-TE. From left to right: input, predicted alpha
@@ -584,13 +577,15 @@ instantaneous and cost no server time. Uploaded images are discarded after proce
 Photographs of up to 16 megapixels are processed at full resolution; larger ones are
 first downscaled to 16 megapixels. Figure~\ref{fig:webapp} shows the interface.
 
-\begin{figure}[t]
+\begin{figure}[tbp]
 \centering
 \figfile[width=0.9\linewidth]{webapp.png}
 \caption{The web application after shadow removal, with the before/after comparison slider.}
 \label{fig:webapp}
 \end{figure}
 
+% All figures appear before the conclusion.
+\FloatBarrier
 % =====================================================================
 \section{Conclusion}\label{sec:conclusion}
 

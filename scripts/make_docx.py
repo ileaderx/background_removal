@@ -84,14 +84,24 @@ def reference_docx(tmp: str) -> str:
     return out
 
 
+def plain_alt_text(text: str) -> str:
+    """TeX math in a table's alternative text (which pandoc copies from the caption) as plain text."""
+    text = text.replace(r"F^{\max}_\beta", "Fβmax").replace(r"F^w_\beta", "Fβw")
+    text = text.replace(r"\times", "×").replace(r"\beta", "β").replace(r"\max", "max")
+    return re.sub(r"[{}^_]", "", text)
+
+
 def widen_tables(path: str) -> None:
-    """Let every table span the text width (pandoc writes auto-width tables)."""
+    """Let every table span the text width (pandoc writes auto-width tables) and give it
+    plain alternative text."""
     tmp = path + ".tmp"
     with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
             buf = zin.read(item.filename)
             if item.filename == "word/document.xml":
                 buf = buf.replace(b'<w:tblW w:type="auto" w:w="0" />', b'<w:tblW w:type="pct" w:w="5000" />')
+                buf = re.sub(r'(<w:tblCaption w:val=")([^"]*)"', lambda m: m.group(1) + plain_alt_text(m.group(2)) + '"',
+                             buf.decode("utf-8")).encode("utf-8")
             zout.writestr(item, buf)
     os.replace(tmp, path)
 

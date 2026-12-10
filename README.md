@@ -62,6 +62,8 @@ to the original pixels.
 | pix2pix (thesis) + bicubic | 127 | 47 | 271 | 199 |
 | DeShade FP32 | 68 | 69 | 898 | 611 |
 | DeShade INT8 | 78 | 70 | 1,042 | 634 |
+
+At 12 MP, 93 % of the DeShade time is spent applying the maps to the full-resolution pixels. The thesis pipeline is faster on large images because it only resizes its 256×256 output, which blurs it (SSIM 0.630 against 0.908 at 640×480, table above). INT8 makes the model file 3.6 times smaller but is not faster on this CPU, so the web application uses the FP32 models.
 <!-- results:end -->
 
 ## Quick start: web application

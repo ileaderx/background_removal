@@ -928,6 +928,18 @@ def readme_results(cx, eq):
                           ("DeShade FP32", "proposed decoupled (fp32)"), ("DeShade INT8", "proposed decoupled (int8)")):
             lines.append(f"| {name} | {t(e2e1, '640x480', key)} | {t(e2e4, '640x480', key)} | "
                          f"{t(e2e1, '4000x3000 (12 MP)', key)} | {t(e2e4, '4000x3000 (12 MP)', key)} |")
+        bd = get(e2e1, "4000x3000 (12 MP)", "proposed decoupled (fp32) breakdown")
+        onnx_s8 = load("onnx_shadow_int8.json")
+        if bd and onnx_s and onnx_s8:
+            lines += [
+                "",
+                f"At 12 MP, {fint(100 * bd['upsample_ms'] / bd['total_ms'])} % of the DeShade time is spent applying "
+                "the maps to the full-resolution pixels. The thesis pipeline is faster on large images because it only "
+                "resizes its 256×256 output, which blurs it (SSIM "
+                f"{f(shadow_row(p2p, 'bicubic')[4], 3)} against {f(shadow_row(onnx_s, 'fullres')[4], 3)} at 640×480, "
+                f"table above). INT8 makes the model file {f(get(onnx_s, 'bytes') / get(onnx_s8, 'bytes'), 1)} times "
+                "smaller but is not faster on this CPU, so the web application uses the FP32 models.",
+            ]
     text = "\n".join(lines)
     path = os.path.join(ROOT, "README.md")
     readme = open(path).read()
