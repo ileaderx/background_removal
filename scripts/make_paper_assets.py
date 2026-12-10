@@ -169,6 +169,19 @@ def complexity():
     }
 
 
+def eca_params():
+    """Number of parameters of the ECA attention modules of the proposed generator."""
+    try:
+        from deshade.models.lite import LiteGenerator
+    except ImportError:
+        return None
+
+    def n(att):
+        return sum(p.numel() for p in LiteGenerator(task="shadow", attention=att, pretrained=False).parameters())
+
+    return n(True) - n(False)
+
+
 def macs_at(h, w, base_gmacs):
     """MACs of a fully convolutional network scale with the pixel count."""
     return base_gmacs * h * w / (256 * 256)
@@ -205,6 +218,7 @@ def numbers(cx):
     m["LiteParams"] = f(cx["lite"]["params_M"], 2)
     m["LiteGMACs"] = f(cx["lite"]["GMACs_256"], 2)
     m["LiteSmallParams"] = f(cx["lite_s"]["params_M"], 2)
+    m["EcaParams"] = fint(eca_params())
     m["LiteSmallGMACs"] = f(cx["lite_s"]["GMACs_256"], 2)
     m["PixParams"] = f(cx["p2p"]["params_M"], 1)
     m["PixGMACs"] = f(cx["p2p"]["GMACs_256"], 2)

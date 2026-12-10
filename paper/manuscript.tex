@@ -478,8 +478,9 @@ removal, the published models were trained on GPUs, ours for two hours on two CP
 To isolate the design choices we trained shortened versions (2,000 iterations,
 \AblMinMinutes--\AblMaxMinutes{}~minutes each on two threads) of the full model and of six variants
 (Table~\ref{tab:ablation}). Predicting relighting maps instead of pixels is the most important
-choice: with the same network and schedule, direct RGB prediction (a sigmoid output, as in pix2pix,
-upsampled bilinearly at full resolution) has a whole-image error of \AblRgbAll{} against \AblFullAll{},
+choice: with the same network and schedule, direct RGB prediction (every pixel synthesised through a
+sigmoid, as pix2pix does through a tanh, and upsampled bilinearly at full resolution) has a whole-image
+error of \AblRgbAll{} against \AblFullAll{},
 worse than the unprocessed input. In 2,000 iterations it does not even learn to reproduce the
 non-shadow region (NS \AblRgbNS{}), whereas the zero-initialised relighting maps start from the
 identity. ImageNet pre-training is the second most important choice (All \AblNoPreAll{} without it).
@@ -493,8 +494,11 @@ training mode lowers the shadow-region error at full resolution (\AblFullFrS{} a
 (\AblNoAdvS{} against \AblFullS{}) and the non-shadow error slightly higher (\AblNoAdvNS{} against
 \AblFullNS{}); this is consistent with the perception--distortion trade-off \citep{blau2018perception},
 since an adversarial loss targets the realism of the output, which pixel errors do not measure.
-%ECA%
-Neither the adversarial loss nor the second training mode adds any cost at inference.
+Without the ECA modules the whole-image error is slightly higher (\AblNoAttAll{} against
+\AblFullAll{}, and \AblNoAttFrAll{} against \AblFullFrAll{} at full resolution), a difference of the
+same small size. These three components cost practically nothing at inference: the adversarial loss
+and the second training mode are used only in training, and the attention modules have \EcaParams{}
+parameters in total.
 
 \input{generated/table_ablation}
 
