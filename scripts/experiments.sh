@@ -81,6 +81,8 @@ case "${1:-}" in
         --save-dir results/samples/shadow_lite_L --save-n 540 --threads "$T"
     $PY scripts/evaluate.py --task shadow --ckpt runs/shadow_pix2pix/final.pt --out results/shadow_pix2pix.json \
         --modes protocol,bicubic --save-dir results/samples/shadow_pix2pix --save-n 540 --threads "$T"
+    $PY scripts/paired_test.py --a runs/shadow_pix2pix/final.pt --b runs/shadow_lite_L/final.pt \
+        --out results/paired_shadow.json --threads "$T"  # image-by-image Wilcoxon test
     for run in shadow_pix2pix shadow_lite_L; do  # convergence curves
       for s in runs/$run/snapshot_*.pt; do
         [[ -f "$s" ]] || continue

@@ -117,12 +117,14 @@ def fint(x):
 
 
 def bold_best(cells, values, lower=True):
-    """Bold the best of the non-None values (cells are pre-formatted strings)."""
+    """Bold the best of the non-None values (cells are pre-formatted strings); values that are
+    equal once rounded for display are all bold."""
     vals = [v for v in values if v is not None]
     if len(vals) < 2:
         return cells
     best = min(vals) if lower else max(vals)
-    return [f"\\textbf{{{c}}}" if v is not None and abs(v - best) < 1e-12 else c for c, v in zip(cells, values)]
+    best_cell = next(c for c, v in zip(cells, values) if v is not None and abs(v - best) < 1e-12)
+    return [f"\\textbf{{{c}}}" if v is not None and c == best_cell else c for c, v in zip(cells, values)]
 
 
 def shadow_row(res, mode="protocol"):
@@ -229,6 +231,21 @@ def numbers(cx):
     ls, _, lal, _, _ = shadow_row(lite)
     m["SGainPct"] = fint(100 * (s - ls) / s) if s and ls else "--"
     m["AllGainPct"] = fint(100 * (al - lal) / al) if al and lal else "--"
+    # image-by-image comparison with pix2pix (scripts/paired_test.py)
+    paired = load("paired_shadow.json")
+
+    def p_expr(p):  # math-mode text for a p-value: "p<10^{-k}" for small values
+        if p is None:
+            return "p=?"
+        if p < 0.01:
+            return "p<10^{-%d}" % min(300, int(np.floor(-np.log10(max(p, 1e-300)))))
+        return f"p={p:.2f}"
+
+    for tag, setting in (("", "protocol"), ("Fr", "fullres")):
+        t = get(paired, "settings", setting, "tests", "All")
+        m[f"Pair{tag}BetterAll"] = fint(get(t, "b_better")) if t else "--"
+        m[f"Pair{tag}PAll"] = p_expr(get(t, "wilcoxon_p") if t else None)
+    m["PairN"] = fint(get(paired, "n")) if paired else "--"
     # best evaluated state (snapshot or final model) of each run; GAN training fluctuates
     p2p_curve, lite_curve = curve("shadow_pix2pix"), curve("shadow_lite_L")
     best_p = min(p2p_curve, key=lambda pt: pt[2]) if p2p_curve else None
@@ -432,7 +449,8 @@ Published errors, PSNR and parameter counts are taken from \citet{{guo2023shadow
 except LAB-Net, from \citet{{yang2022labnet}}; GFLOPs are those reported by \citet{{yang2022labnet}}. For our
 two rows GFLOPs are $2\times$ the counted multiply--accumulates. SSIM is omitted because its
 implementations differ between papers. All published methods were trained on GPUs; our models were
-trained for two hours on two CPU threads.}}
+trained for two hours on two CPU threads. The proposed model is shown in bold to locate it, not because
+its values are the best.}}
 \label{{tab:sota}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}
@@ -479,7 +497,8 @@ def table_fullres(cx):
 \centering
 \caption{{Shadow removal at the original ISTD resolution ($640\times480$). GMACs are those of the network
 for one image. ``Decoupled'' runs the network on a $256\times192$ copy and transfers the maps with the fast
-guided filter. SSIM is given for our experiments only, as implementations differ between papers.}}
+guided filter. SSIM is given for our experiments only, as implementations differ between papers. In each
+column, the best of the pipelines run here is in bold.}}
 \label{{tab:fullres}}
 \small
 \setlength{{\tabcolsep}}{{4pt}}

@@ -2,7 +2,8 @@
 \centering
 \caption{Shadow removal at the original ISTD resolution ($640\times480$). GMACs are those of the network
 for one image. ``Decoupled'' runs the network on a $256\times192$ copy and transfers the maps with the fast
-guided filter. SSIM is given for our experiments only, as implementations differ between papers.}
+guided filter. SSIM is given for our experiments only, as implementations differ between papers. In each
+column, the best of the pipelines run here is in bold.}
 \label{tab:fullres}
 \small
 \setlength{\tabcolsep}{4pt}
@@ -15,7 +16,7 @@ Input image & -- & 32.93 & 7.28 & 11.33 & 20.33 & 0.884 \\
 pix2pix (thesis), $256^2$ + bicubic & 6.05 & 17.97 & 9.02 & 10.44 & 22.88 & 0.630 \\
 Proposed, $256^2$ + bicubic & 0.59 & 10.97 & 6.98 & 7.61 & 24.76 & 0.727 \\
 Proposed, direct ($640\times480$) & 2.74 & 11.08 & 6.59 & 7.30 & 25.70 & 0.900 \\
-Proposed, decoupled (PyTorch) & 0.44 & 10.41 & 6.10 & 6.78 & 26.66 & 0.908 \\
+Proposed, decoupled (PyTorch) & 0.44 & \textbf{10.41} & \textbf{6.10} & \textbf{6.78} & 26.66 & \textbf{0.908} \\
 Proposed, decoupled (ONNX FP32, deployed) & 0.44 & \textbf{10.41} & \textbf{6.10} & \textbf{6.78} & \textbf{26.67} & \textbf{0.908} \\
 Proposed, decoupled (ONNX INT8) & 0.44 & 10.61 & 6.56 & 7.20 & 26.28 & 0.904 \\
 \midrule
