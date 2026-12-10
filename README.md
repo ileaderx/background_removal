@@ -39,6 +39,8 @@ budget: run side by side, the pix2pix iterations take as long as those of DeShad
 | pix2pix (thesis), same budget | 14,000 it, ≈117 min | 17.44 | 8.05 | 9.53 | 24.56 | 0.820 |
 | **DeShade** | 5,250 it, 117 min | 9.98 | 5.70 | 6.37 | 27.22 | 0.923 |
 
+Image by image, DeShade has the lower whole-image error on 521 of the 540 test images (two-sided Wilcoxon signed-rank test, p < 0.001; `scripts/paired_test.py`).
+
 **Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps
 to the original pixels.
 

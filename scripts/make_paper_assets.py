@@ -234,18 +234,18 @@ def numbers(cx):
     # image-by-image comparison with pix2pix (scripts/paired_test.py)
     paired = load("paired_shadow.json")
 
-    def p_expr(p):  # math-mode text for a p-value: "p<10^{-k}" for small values
+    def p_expr(p):  # math-mode text for a p-value
         if p is None:
             return "p=?"
-        if p < 0.01:
-            return "p<10^{-%d}" % min(300, int(np.floor(-np.log10(max(p, 1e-300)))))
-        return f"p={p:.2f}"
+        return "p<0.001" if p < 0.001 else f"p={p:.3f}"
 
     for tag, setting in (("", "protocol"), ("Fr", "fullres")):
         t = get(paired, "settings", setting, "tests", "All")
         m[f"Pair{tag}BetterAll"] = fint(get(t, "b_better")) if t else "--"
         m[f"Pair{tag}PAll"] = p_expr(get(t, "wilcoxon_p") if t else None)
     m["PairN"] = fint(get(paired, "n")) if paired else "--"
+    m["PairPBoth"] = (f"${m['PairPAll']}$ in both settings" if m["PairPAll"] == m["PairFrPAll"]
+                      else f"${m['PairPAll']}$ and ${m['PairFrPAll']}$")
     # best evaluated state (snapshot or final model) of each run; GAN training fluctuates
     p2p_curve, lite_curve = curve("shadow_pix2pix"), curve("shadow_lite_L")
     best_p = min(p2p_curve, key=lambda pt: pt[2]) if p2p_curve else None
@@ -906,6 +906,16 @@ def readme_results(cx, eq):
         srow("pix2pix (thesis), same budget", p2p, meta=get(p2p, "meta"),
              minutes=baseline_minutes(get(p2p, "meta", "iters"))),
         srow("**DeShade**", lite, meta=get(lite, "meta")),
+    ]
+    pt = get(load("paired_shadow.json"), "settings", "protocol", "tests", "All")
+    if pt:
+        lines += [
+            "",
+            f"Image by image, DeShade has the lower whole-image error on {fint(pt['b_better'])} of the {fint(pt['n'])} "
+            f"test images (two-sided Wilcoxon signed-rank test, p {'< 0.001' if pt['wilcoxon_p'] < 0.001 else '= %.3f' % pt['wilcoxon_p']}; "
+            "`scripts/paired_test.py`).",
+        ]
+    lines += [
         "",
         "**Full resolution** (640×480): the thesis pipeline upsamples its 256×256 output; DeShade applies its maps",
         "to the original pixels.",

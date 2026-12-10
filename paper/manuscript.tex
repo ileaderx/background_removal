@@ -387,6 +387,9 @@ error from \PixEqAll{} to \LiteAll{} (\AllGainPct\,\% lower), and raises PSNR fr
 image. Because pix2pix re-synthesises every pixel at $256\times256$, its error in the non-shadow region
 (\PixEqNS{}) is higher, and its SSIM lower, than those of the unprocessed input (\IdNS{} and
 \IdSSIM{}); the proposed model only relights the input and lowers the non-shadow error to \LiteNS{}.
+The improvement holds image by image: the proposed model has a lower whole-image error than pix2pix on
+\PairBetterAll{} of the \PairN{} test images, and on \PairFrBetterAll{} at full resolution (two-sided
+Wilcoxon signed-rank tests \citep{wilcoxon1945individual}, \PairPBoth).
 Figure~\ref{fig:convergence} shows the error during training. Both curves fluctuate between
 snapshots, as is common in adversarial training; Table~\ref{tab:main} reports the final model of each
 run, and the best snapshots lead to the same conclusion (pix2pix: All \PixBestAll{} and S \PixBestS{}
