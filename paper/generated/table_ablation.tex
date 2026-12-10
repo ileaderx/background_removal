@@ -1,7 +1,8 @@
 \begin{table}[t]
 \centering
 \caption{Ablation study on ISTD. Every variant is trained with the same short schedule (2,000 iterations,
-batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline.
+batch 8) and evaluated at the $256\times256$ protocol and at full resolution with the decoupled pipeline
+(for the RGB variant, which predicts no maps, its output is upsampled bilinearly).
 The MobileNetV3-Small variant needs 0.25~GMACs at $256\times256$; all other
 variants need 0.59~GMACs. Lower is better; the best value of each column is in bold.}
 \label{tab:ablation}

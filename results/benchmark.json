@@ -1,0 +1,336 @@
+{
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cpus": 4,
+    "python": "3.13.18",
+    "torch": "2.15.0+cu132",
+    "onnxruntime": "1.32.0"
+  },
+  "complexity": {
+    "pix2pix_G (thesis)": {
+      "params_M": 54.419459,
+      "GMACs_256": 6.048186368,
+      "fp32_MB": 207.5937614440918
+    },
+    "lite_L_G shadow (proposed)": {
+      "params_M": 2.887187,
+      "GMACs_256": 0.585441872,
+      "fp32_MB": 11.013744354248047
+    },
+    "lite_L_G matte (proposed)": {
+      "params_M": 2.887037,
+      "GMACs_256": 0.576004688,
+      "fp32_MB": 11.013172149658203
+    },
+    "lite_S_G shadow": {
+      "params_M": 0.903451,
+      "GMACs_256": 0.248668664,
+      "fp32_MB": 3.446392059326172
+    },
+    "pix2pix_D (thesis)": {
+      "params_M": 6.965441,
+      "GMACs_256": 2.787115008,
+      "fp32_MB": 26.571048736572266
+    },
+    "lite_D (proposed)": {
+      "params_M": 0.315873,
+      "GMACs_256": 0.470941696,
+      "fp32_MB": 1.2049598693847656
+    }
+  },
+  "onnx_file_MB": {
+    "pix2pix": 207.5727367401123,
+    "shadow_fp32": 11.459823608398438,
+    "shadow_int8": 3.2112817764282227,
+    "matte_fp32": 11.4568510055542,
+    "matte_int8": 3.209554672241211
+  },
+  "latency": {
+    "1_threads": {
+      "torch_fp32_256": {
+        "pix2pix_G": {
+          "median_ms": 217.60869399999194,
+          "min_ms": 211.00627699999563,
+          "runs": 15
+        },
+        "lite_L_G": {
+          "median_ms": 79.12913399999866,
+          "min_ms": 78.34045500000286,
+          "runs": 15
+        },
+        "lite_S_G": {
+          "median_ms": 33.18669300000465,
+          "min_ms": 32.42491100000677,
+          "runs": 15
+        }
+      },
+      "onnxruntime": {
+        "pix2pix_G@256x256": {
+          "median_ms": 117.80922900000235,
+          "min_ms": 116.81902899999841,
+          "runs": 15
+        },
+        "lite_L_shadow_fp32@256x256": {
+          "median_ms": 26.10423299999809,
+          "min_ms": 25.392776999993316,
+          "runs": 15
+        },
+        "lite_L_shadow_fp32@192x256": {
+          "median_ms": 18.831431999998927,
+          "min_ms": 18.496714000008296,
+          "runs": 15
+        },
+        "lite_L_shadow_int8@256x256": {
+          "median_ms": 24.18634100000361,
+          "min_ms": 23.433934999999906,
+          "runs": 15
+        },
+        "lite_L_shadow_int8@192x256": {
+          "median_ms": 16.130168000003664,
+          "min_ms": 15.514043999999672,
+          "runs": 15
+        },
+        "lite_L_matte_fp32@256x256": {
+          "median_ms": 22.292008999997392,
+          "min_ms": 21.9829279999999,
+          "runs": 15
+        },
+        "lite_L_matte_fp32@192x256": {
+          "median_ms": 16.305177000006665,
+          "min_ms": 15.7830950000033,
+          "runs": 15
+        },
+        "lite_L_matte_int8@256x256": {
+          "median_ms": 20.750814999999534,
+          "min_ms": 20.393478999992,
+          "runs": 15
+        },
+        "lite_L_matte_int8@192x256": {
+          "median_ms": 14.941595000010466,
+          "min_ms": 14.794128999994882,
+          "runs": 15
+        }
+      },
+      "end_to_end": {
+        "640x480": {
+          "proposed decoupled (fp32)": {
+            "median_ms": 68.33588499999621,
+            "min_ms": 65.81499499999666,
+            "runs": 7
+          },
+          "proposed decoupled (fp32) breakdown": {
+            "resize_ms": 1.6782130000052575,
+            "network_ms": 18.87356899999304,
+            "upsample_ms": 46.13244300000474,
+            "total_ms": 66.68422500000304
+          },
+          "proposed decoupled (fp32) memory": {
+            "peak_extra_MB": 53.8203125
+          },
+          "proposed decoupled (int8)": {
+            "median_ms": 78.31669399999441,
+            "min_ms": 77.2791649999931,
+            "runs": 7
+          },
+          "proposed decoupled (int8) breakdown": {
+            "resize_ms": 1.7571879999991324,
+            "network_ms": 24.621731000010527,
+            "upsample_ms": 58.63249399999404,
+            "total_ms": 85.0114130000037
+          },
+          "proposed decoupled (int8) memory": {
+            "peak_extra_MB": 45.0
+          },
+          "thesis pix2pix@256 + bicubic": {
+            "median_ms": 126.89147800000455,
+            "min_ms": 125.6955160000075,
+            "runs": 7
+          },
+          "proposed direct full-res (network only)": {
+            "median_ms": 131.57947199999853,
+            "min_ms": 131.1487540000087,
+            "runs": 7
+          }
+        },
+        "4000x3000 (12 MP)": {
+          "proposed decoupled (fp32)": {
+            "median_ms": 898.1277139999975,
+            "min_ms": 846.2186400000036,
+            "runs": 7
+          },
+          "proposed decoupled (fp32) breakdown": {
+            "resize_ms": 50.62298699999701,
+            "network_ms": 21.243892000001097,
+            "upsample_ms": 1011.9710190000006,
+            "total_ms": 1083.8378979999989
+          },
+          "proposed decoupled (fp32) memory": {
+            "peak_extra_MB": 246.2890625
+          },
+          "proposed decoupled (int8)": {
+            "median_ms": 1041.6303650000032,
+            "min_ms": 968.5551930000003,
+            "runs": 7
+          },
+          "proposed decoupled (int8) breakdown": {
+            "resize_ms": 64.34086099997671,
+            "network_ms": 21.032572000024174,
+            "upsample_ms": 1057.8088739999885,
+            "total_ms": 1143.1823069999894
+          },
+          "proposed decoupled (int8) memory": {
+            "peak_extra_MB": 244.2734375
+          },
+          "thesis pix2pix@256 + bicubic": {
+            "median_ms": 271.05726799999275,
+            "min_ms": 261.87058500002536,
+            "runs": 7
+          }
+        }
+      }
+    },
+    "4_threads": {
+      "torch_fp32_256": {
+        "pix2pix_G": {
+          "median_ms": 62.74110900000096,
+          "min_ms": 60.76202399998465,
+          "runs": 15
+        },
+        "lite_L_G": {
+          "median_ms": 31.837131999992607,
+          "min_ms": 30.316831000021693,
+          "runs": 15
+        },
+        "lite_S_G": {
+          "median_ms": 22.147780000011608,
+          "min_ms": 21.343495999985862,
+          "runs": 15
+        }
+      },
+      "onnxruntime": {
+        "pix2pix_G@256x256": {
+          "median_ms": 39.97892600000341,
+          "min_ms": 39.19089100000406,
+          "runs": 15
+        },
+        "lite_L_shadow_fp32@256x256": {
+          "median_ms": 11.185206000021708,
+          "min_ms": 10.247552000009819,
+          "runs": 15
+        },
+        "lite_L_shadow_fp32@192x256": {
+          "median_ms": 8.098536000005652,
+          "min_ms": 7.7871759999936785,
+          "runs": 15
+        },
+        "lite_L_shadow_int8@256x256": {
+          "median_ms": 13.551294999984975,
+          "min_ms": 13.220709999984592,
+          "runs": 15
+        },
+        "lite_L_shadow_int8@192x256": {
+          "median_ms": 10.269250000021657,
+          "min_ms": 9.77099799999337,
+          "runs": 15
+        },
+        "lite_L_matte_fp32@256x256": {
+          "median_ms": 10.754431999998815,
+          "min_ms": 8.76254100001006,
+          "runs": 15
+        },
+        "lite_L_matte_fp32@192x256": {
+          "median_ms": 7.064322000019274,
+          "min_ms": 6.742845999980318,
+          "runs": 15
+        },
+        "lite_L_matte_int8@256x256": {
+          "median_ms": 10.429467999983899,
+          "min_ms": 10.253068000025678,
+          "runs": 15
+        },
+        "lite_L_matte_int8@192x256": {
+          "median_ms": 7.99582900000928,
+          "min_ms": 7.574865999998792,
+          "runs": 15
+        }
+      },
+      "end_to_end": {
+        "640x480": {
+          "proposed decoupled (fp32)": {
+            "median_ms": 69.40786699999535,
+            "min_ms": 63.99874100000602,
+            "runs": 7
+          },
+          "proposed decoupled (fp32) breakdown": {
+            "resize_ms": 1.9010960000116484,
+            "network_ms": 9.050100999985489,
+            "upsample_ms": 62.91201700000215,
+            "total_ms": 73.86321399999929
+          },
+          "proposed decoupled (fp32) memory": {
+            "peak_extra_MB": 50.265625
+          },
+          "proposed decoupled (int8)": {
+            "median_ms": 69.91164600000843,
+            "min_ms": 69.57610199998499,
+            "runs": 7
+          },
+          "proposed decoupled (int8) breakdown": {
+            "resize_ms": 1.8246740000051886,
+            "network_ms": 11.516769999985854,
+            "upsample_ms": 56.58593900000142,
+            "total_ms": 69.92738299999246
+          },
+          "proposed decoupled (int8) memory": {
+            "peak_extra_MB": 42.0546875
+          },
+          "thesis pix2pix@256 + bicubic": {
+            "median_ms": 47.294544999999744,
+            "min_ms": 46.090800000001764,
+            "runs": 7
+          },
+          "proposed direct full-res (network only)": {
+            "median_ms": 45.74848599997949,
+            "min_ms": 44.640108999999484,
+            "runs": 7
+          }
+        },
+        "4000x3000 (12 MP)": {
+          "proposed decoupled (fp32)": {
+            "median_ms": 611.3278920000198,
+            "min_ms": 547.2415529999921,
+            "runs": 7
+          },
+          "proposed decoupled (fp32) breakdown": {
+            "resize_ms": 55.65064099999972,
+            "network_ms": 10.090488000003006,
+            "upsample_ms": 585.0420419999978,
+            "total_ms": 650.7831710000005
+          },
+          "proposed decoupled (fp32) memory": {
+            "peak_extra_MB": 352.75390625
+          },
+          "proposed decoupled (int8)": {
+            "median_ms": 634.0921299999991,
+            "min_ms": 625.7299350000096,
+            "runs": 7
+          },
+          "proposed decoupled (int8) breakdown": {
+            "resize_ms": 58.36150400000406,
+            "network_ms": 12.431508999981133,
+            "upsample_ms": 566.7429880000157,
+            "total_ms": 637.5360010000009
+          },
+          "proposed decoupled (int8) memory": {
+            "peak_extra_MB": 343.5703125
+          },
+          "thesis pix2pix@256 + bicubic": {
+            "median_ms": 199.10680700002104,
+            "min_ms": 195.63883000000715,
+            "runs": 7
+          }
+        }
+      }
+    }
+  }
+}

@@ -504,7 +504,24 @@ Neither the adversarial loss nor the second training mode adds any cost at infer
 
 \subsection{Efficiency and deployment}
 
-Table~\ref{tab:speed} reports model size and CPU latency. \SpeedSentence
+Table~\ref{tab:speed} reports model size and CPU latency. With one thread, the proposed network
+needs \NetLiteOne~ms for a $256\times256$ image, \NetSpeedupOne{} times less than the pix2pix generator
+(\NetPixOne~ms); with four threads it needs \NetLiteFour~ms against \NetPixFour~ms. From photograph to
+full-resolution result, a $640\times480$ image takes \EteVGA~ms on one thread, against \EtePixVGA~ms for
+the thesis pipeline, whose result is only an upsampled $256\times256$ image. Running the network
+directly on the $640\times480$ image would take \EteDirectVGA~ms on one thread for the network alone,
+about twice the time of the whole decoupled pipeline. A 12-megapixel photograph takes \EteTwelve~ms on
+one thread and \EteTwelveFour~ms on four, with \MemTwelve~MB of working memory. Of this time,
+\UpShareTwelve\,\% is spent in the guided upsampling and the relighting, which scale with the number of output pixels; the
+network takes the same time as for a small image. The thesis pipeline is faster at this size
+(\EtePixTwelve~ms on one thread) because it computes nothing at full resolution except the bicubic
+interpolation, which blurs the result (Table~\ref{tab:fullres}). Below one megapixel our
+post-processing runs in a single thread, so four threads do not shorten the $640\times480$ time
+(\EteVGAFour~ms); the thesis pipeline (\EtePixVGAFour~ms) and the network run directly on the full image
+(\EteDirectVGAFour~ms) are then faster. Dynamic INT8 quantisation
+makes the file \IntSizeRatio{} times smaller (\OnnxShadowIntMB~MB) but not faster on this CPU
+(\NetIntOne~ms on one thread, \NetIntFour~ms on four), and it is less accurate
+(Table~\ref{tab:fullres}); the web application therefore uses the FP32 models.
 
 \input{generated/table_speed}
 
@@ -582,7 +599,8 @@ unit of computation. Predicting compact relighting and opacity maps instead of p
 using a pre-trained mobile encoder, and decoupling the network resolution from the
 output resolution with a guided filter gave a generator that is \ParamRatio{} times smaller
 and \MacRatio{} times cheaper than pix2pix, is more accurate when both are trained with the
-same CPU budget, and %SPEED%. The ablation study attributes most of the gain to the map-based
+same CPU budget, and produces a $640\times480$ result in \EteVGA~ms and a 12-megapixel result in
+\EteTwelve~ms on one CPU core. The ablation study attributes most of the gain to the map-based
 output and to the pre-trained encoder; the effects of the adversarial loss, of the second
 training mode and of the attention module were too small to be established with our short
 training runs. Future work includes training on larger

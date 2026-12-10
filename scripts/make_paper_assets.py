@@ -280,6 +280,7 @@ def numbers(cx):
     onnx_s8, onnx_m8 = load("onnx_shadow_int8.json"), load("onnx_matte_int8.json")
     m["OnnxShadowIntMB"] = f(get(onnx_s8, "bytes") / 2**20, 1) if onnx_s8 else "--"
     m["OnnxMatteIntMB"] = f(get(onnx_m8, "bytes") / 2**20, 1) if onnx_m8 else "--"
+    m["IntSizeRatio"] = f(get(onnx_s, "bytes") / get(onnx_s8, "bytes"), 1) if onnx_s and onnx_s8 else "--"
     m["OnnxAll"] = f(get(onnx_s, "results", "protocol", "RMSE_All_PP"))
     m["OnnxFullAll"] = f(get(onnx_s, "results", "fullres", "RMSE_All_PP"))
     m["IntAll"] = f(get(onnx_s8, "results", "protocol", "RMSE_All_PP"))
@@ -305,6 +306,25 @@ def numbers(cx):
     m["MemTwelve"] = fint(get(e2e, "4000x3000 (12 MP)", "proposed decoupled (fp32) memory", "peak_extra_MB"))
     m["EtePixVGA"] = fint(get(e2e, "640x480", "thesis pix2pix@256 + bicubic", "median_ms"))
     m["EtePixTwelve"] = fint(get(e2e, "4000x3000 (12 MP)", "thesis pix2pix@256 + bicubic", "median_ms"))
+    e2e4 = get(bench, "latency", "4_threads", "end_to_end")
+    m["EtePixVGAFour"] = fint(get(e2e4, "640x480", "thesis pix2pix@256 + bicubic", "median_ms"))
+    m["EtePixTwelveFour"] = fint(get(e2e4, "4000x3000 (12 MP)", "thesis pix2pix@256 + bicubic", "median_ms"))
+    m["EteIntVGA"] = fint(get(e2e, "640x480", "proposed decoupled (int8)", "median_ms"))
+    m["EteDirectVGA"] = fint(get(e2e, "640x480", "proposed direct full-res (network only)", "median_ms"))
+    m["EteDirectVGAFour"] = fint(get(e2e4, "640x480", "proposed direct full-res (network only)", "median_ms"))
+    bd = get(e2e, "4000x3000 (12 MP)", "proposed decoupled (fp32) breakdown")
+    m["UpShareTwelve"] = fint(100 * bd["upsample_ms"] / bd["total_ms"]) if bd else "--"
+    # network only, 256x256, ONNX Runtime
+    def net(th, key):
+        return get(bench, "latency", f"{th}_threads", "onnxruntime", key, "median_ms")
+    n1, p1 = net(1, "lite_L_shadow_fp32@256x256"), net(1, "pix2pix_G@256x256")
+    n4, p4 = net(4, "lite_L_shadow_fp32@256x256"), net(4, "pix2pix_G@256x256")
+    m["NetLiteOne"], m["NetPixOne"] = f(n1, 1), f(p1, 1)
+    m["NetLiteFour"], m["NetPixFour"] = f(n4, 1), f(p4, 1)
+    m["NetIntOne"] = f(net(1, "lite_L_shadow_int8@256x256"), 1)
+    m["NetIntFour"] = f(net(4, "lite_L_shadow_int8@256x256"), 1)
+    m["NetSpeedupOne"] = f(p1 / n1, 1) if n1 and p1 else "--"
+    m["NetSpeedupFour"] = f(p4 / n4, 1) if n4 and p4 else "--"
     cpu = get(bench, "machine", "cpu") or "a 4-core x86-64 CPU"
     m["CPUName"] = cpu.replace("(R)", "").replace("(TM)", "").replace("  ", " ").replace("_", "\\_")
     m["CPUCount"] = str(get(bench, "machine", "logical_cpus") or 4)

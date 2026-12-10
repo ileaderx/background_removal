@@ -1,7 +1,8 @@
 # DeShade: lightweight GAN-based shadow and background removal
 
 DeShade removes **shadows** and **backgrounds** from photographs at their full resolution, on an
-ordinary CPU, in a fraction of a second. It extends the master's thesis
+ordinary CPU: a 640×480 photograph in about 70 ms and a 12-megapixel one in under a second on one
+core. It extends the master's thesis
 *GAN-Based Image Shadow and Background Removal Technique Research and Application* (Ward Al Borom,
 Zhejiang Normal University, 2024). The thesis used pix2pix with a React Native app; this repository
 redesigns the model for accuracy per unit of computation and serves it as a web application.
@@ -53,6 +54,14 @@ to the original pixels.
 |---|---|---|---|---|---|
 | DeShade (PyTorch) | 2.89 M params | 0.828 | 0.054 | 0.756 | 0.856 |
 | DeShade, deployed ONNX model | 11.5 MB | 0.828 | 0.054 | 0.756 | 0.856 |
+
+**Speed**: time from photograph to full-resolution result, ONNX Runtime on Intel(R) Xeon(R) Processor @ 2.30GHz (median, ms).
+
+| Pipeline | 640×480, 1 thread | 640×480, 4 threads | 12 MP, 1 thread | 12 MP, 4 threads |
+|---|---|---|---|---|
+| pix2pix (thesis) + bicubic | 127 | 47 | 271 | 199 |
+| DeShade FP32 | 68 | 69 | 898 | 611 |
+| DeShade INT8 | 78 | 70 | 1,042 | 634 |
 <!-- results:end -->
 
 ## Quick start: web application

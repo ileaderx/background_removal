@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering
-\caption{ONNX file size and CPU latency in milliseconds (median) with ONNX Runtime on CPU, with 1
+\caption{ONNX file size and CPU latency in milliseconds (median) with ONNX Runtime on Intel Xeon Processor @ 2.30GHz, with 1
 and 4 threads. ``Network'' is one $256\times256$ forward pass; the other columns give the time from an
 RGB photograph to the full-resolution result, including resizing, inference and upsampling (the thesis
 pipeline upsamples its $256\times256$ output bicubically). ``Direct'' runs the proposed network on the
@@ -14,10 +14,10 @@ full $640\times480$ image (network time only).}
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
 Model & MB & 1 thr. & 4 thr. & 1 thr. & 4 thr. & 1 thr. & 4 thr. \\
 \midrule
-pix2pix (thesis) & -- & -- & -- & -- & -- & -- & -- \\
-Proposed, FP32 & -- & -- & -- & -- & -- & -- & -- \\
-Proposed, INT8 & -- & -- & -- & -- & -- & -- & -- \\
-Proposed, direct & -- & -- & -- & -- & -- & -- & -- \\
+pix2pix (thesis) & 207.6 & 118 & 40 & 127 & 47 & 271 & 199 \\
+Proposed, FP32 & 11.5 & 26 & 11 & 68 & 69 & 898 & 611 \\
+Proposed, INT8 & 3.2 & 24 & 14 & 78 & 70 & 1,042 & 634 \\
+Proposed, direct & 11.5 & -- & -- & 132 & 46 & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
